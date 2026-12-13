@@ -1,0 +1,9 @@
+{
+  "appId": "com.kwitansiku.app",
+  "appName": "KWITANSIKU",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
