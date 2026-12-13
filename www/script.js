@@ -1,59 +1,84 @@
 
+"use strict";
+
 import { Printer } from "@capgo/capacitor-printer";
+import { Capacitor } from "@capacitor/core";
 
 /* =====================================================
-   KWITANSIKU - SCRIPT ANDROID
-   Penyimpanan lama tetap dipertahankan
+   KWITANSIKU
+   SCRIPT FINAL - BAGIAN 1/3
+   DATA, NOMOR, UTILITAS, NAVIGASI, TEMA
 ===================================================== */
-
-"use strict";
 
 const KEY_KWITANSI = "kwitansiku_data_v2";
 const KEY_PERUSAHAAN = "kwitansiku_perusahaan_v2";
+const KEY_TEMA = "kwitansiku_tema_v1";
 
 const $ = id => document.getElementById(id);
 
-function bacaData(key, cadangan) {
+let daftarKwitansi = [];
+let pengaturan = {};
+let kwitansiAktifId = null;
+let dokumenCetakAktif = null;
+let ukuranZoom = 0.75;
+
+const TEMA_DEFAULT = "light";
+
+/* =====================================================
+   1. MEMBACA DAN MENYIMPAN DATA
+===================================================== */
+
+function bacaData(kunci, nilaiDefault) {
   try {
-    return JSON.parse(localStorage.getItem(key)) ?? cadangan;
+    const data = localStorage.getItem(kunci);
+    return data ? JSON.parse(data) : nilaiDefault;
   } catch (error) {
-    console.error("Data tidak dapat dibaca:", error);
-    return cadangan;
+    console.error("Gagal membaca data:", error);
+    return nilaiDefault;
   }
 }
 
-let daftarKwitansi = bacaData(KEY_KWITANSI, []);
-let pengaturan = bacaData(KEY_PERUSAHAAN, {});
-let logoPerusahaan = pengaturan.logo || "";
-let kwitansiAktifId = null;
-
-if (!Array.isArray(daftarKwitansi)) daftarKwitansi = [];
-if (!pengaturan || typeof pengaturan !== "object") pengaturan = {};
-
 function simpanData() {
   try {
-    localStorage.setItem(KEY_KWITANSI, JSON.stringify(daftarKwitansi));
+    localStorage.setItem(
+      KEY_KWITANSI,
+      JSON.stringify(daftarKwitansi)
+    );
     return true;
   } catch (error) {
-    alert("Penyimpanan gagal. Ruang penyimpanan mungkin penuh.");
-    console.error(error);
+    console.error("Gagal menyimpan kwitansi:", error);
+    alert("Penyimpanan gagal. Periksa ruang penyimpanan perangkat.");
     return false;
   }
 }
 
 function simpanPengaturan() {
   try {
-    localStorage.setItem(KEY_PERUSAHAAN, JSON.stringify(pengaturan));
+    localStorage.setItem(
+      KEY_PERUSAHAAN,
+      JSON.stringify(pengaturan)
+    );
     return true;
   } catch (error) {
-    alert("Pengaturan gagal disimpan. Coba gunakan logo lebih kecil.");
-    console.error(error);
+    console.error("Gagal menyimpan pengaturan:", error);
+    alert("Pengaturan gagal disimpan.");
     return false;
   }
 }
 
+daftarKwitansi = bacaData(KEY_KWITANSI, []);
+pengaturan = bacaData(KEY_PERUSAHAAN, {});
+
+if (!Array.isArray(daftarKwitansi)) {
+  daftarKwitansi = [];
+}
+
+if (!pengaturan || typeof pengaturan !== "object") {
+  pengaturan = {};
+}
+
 /* =====================================================
-   FUNGSI UMUM
+   2. UTILITAS
 ===================================================== */
 
 function rupiah(nilai) {
@@ -76,27 +101,47 @@ function aman(teks) {
 
 function tanggalHariIni() {
   const sekarang = new Date();
-  const lokal = new Date(
-    sekarang.getTime() - sekarang.getTimezoneOffset() * 60000
-  );
-  return lokal.toISOString().slice(0, 10);
+  const tahun = sekarang.getFullYear();
+  const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
+  const hari = String(sekarang.getDate()).padStart(2, "0");
+
+  return `${tahun}-${bulan}-${hari}`;
 }
 
 function tanggalIndonesia(tanggal) {
   if (!tanggal) return "-";
 
-  const valid = new Date(tanggal + "T00:00:00");
-  if (Number.isNaN(valid.getTime())) return "-";
+  const bagian = String(tanggal).split("-");
+  if (bagian.length !== 3) return tanggal;
 
-  return valid.toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric"
-  });
+  const bulan = [
+    "Januari", "Februari", "Maret", "April",
+    "Mei", "Juni", "Juli", "Agustus",
+    "September", "Oktober", "November", "Desember"
+  ];
+
+  return `${Number(bagian[2])} ${bulan[Number(bagian[1]) - 1]} ${bagian[0]}`;
 }
 
+function warnaValid(warna, cadangan) {
+  return /^#[0-9a-f]{6}$/i.test(String(warna || ""))
+    ? warna
+    : cadangan;
+}
+
+function angkaDalamRentang(nilai, minimum, maksimum) {
+  return Math.min(
+    maksimum,
+    Math.max(minimum, Number(nilai) || minimum)
+  );
+}
+
+/* =====================================================
+   3. TERBILANG RUPIAH
+===================================================== */
+
 function terbilang(nilai) {
-  const n = Math.floor(Number(nilai));
+  const angka = Math.floor(Math.abs(Number(nilai) || 0));
 
   const kata = [
     "", "satu", "dua", "tiga", "empat", "lima",
@@ -104,108 +149,166 @@ function terbilang(nilai) {
     "sepuluh", "sebelas"
   ];
 
-  function baca(x) {
-    if (x < 12) return kata[x];
-    if (x < 20) return baca(x - 10) + " belas";
-    if (x < 100)
-      return baca(Math.floor(x / 10)) + " puluh " + baca(x % 10);
-    if (x < 200) return "seratus " + baca(x - 100);
-    if (x < 1000)
-      return baca(Math.floor(x / 100)) + " ratus " + baca(x % 100);
-    if (x < 2000) return "seribu " + baca(x - 1000);
-    if (x < 1000000)
-      return baca(Math.floor(x / 1000)) + " ribu " + baca(x % 1000);
-    if (x < 1000000000)
-      return baca(Math.floor(x / 1000000)) + " juta " + baca(x % 1000000);
-    if (x < 1000000000000)
-      return baca(Math.floor(x / 1000000000)) + " miliar " + baca(x % 1000000000);
-    return "angka terlalu besar";
+  function baca(n) {
+    if (n < 12) return kata[n];
+    if (n < 20) return baca(n - 10) + " belas";
+    if (n < 100) {
+      return baca(Math.floor(n / 10)) + " puluh " + baca(n % 10);
+    }
+    if (n < 200) return "seratus " + baca(n - 100);
+    if (n < 1000) {
+      return baca(Math.floor(n / 100)) + " ratus " + baca(n % 100);
+    }
+    if (n < 2000) return "seribu " + baca(n - 1000);
+    if (n < 1000000) {
+      return baca(Math.floor(n / 1000)) + " ribu " + baca(n % 1000);
+    }
+    if (n < 1000000000) {
+      return baca(Math.floor(n / 1000000)) + " juta " + baca(n % 1000000);
+    }
+    if (n < 1000000000000) {
+      return baca(Math.floor(n / 1000000000)) + " miliar " + baca(n % 1000000000);
+    }
+
+    return baca(Math.floor(n / 1000000000000)) +
+      " triliun " + baca(n % 1000000000000);
   }
 
-  if (!Number.isFinite(n) || n <= 0) return "-";
-  return baca(n).replace(/\s+/g, " ").trim() + " rupiah";
-}
-
-function nomorBaru() {
-  const hari = tanggalHariIni().replaceAll("-", "");
-  const jumlah = daftarKwitansi.filter(k =>
-    String(k.nomor || "").includes(hari)
-  ).length + 1;
-
-  return "KW-" + hari + "-" + String(jumlah).padStart(4, "0");
-}
-
-function warnaValid(warna, cadangan) {
-  return /^#[0-9a-fA-F]{6}$/.test(String(warna || ""))
-    ? warna
-    : cadangan;
-}
-
-function angkaDalamRentang(nilai, minimum, maksimum, cadangan) {
-  const angka = Number(nilai);
-  if (!Number.isFinite(angka)) return cadangan;
-  return Math.min(maksimum, Math.max(minimum, angka));
+  return (baca(angka).trim() || "nol") + " rupiah";
 }
 
 /* =====================================================
-   NAVIGASI
+   4. NOMOR KWITANSI TAHUNAN
+   KW-001, KW-002, DAN SETERUSNYA
 ===================================================== */
 
+function nomorBaru() {
+  const tahun = String(new Date().getFullYear());
+
+  const nomorTahunIni = daftarKwitansi
+    .filter(k => {
+      const tanggal = k.dibuat || k.tanggal || "";
+      return String(tanggal).startsWith(tahun);
+    })
+    .map(k => {
+      const cocok = String(k.nomor || "").match(/^KW-(\d+)$/i);
+      return cocok ? Number(cocok[1]) : 0;
+    });
+
+  const berikutnya = Math.max(0, ...nomorTahunIni) + 1;
+
+  return "KW-" + String(berikutnya).padStart(3, "0");
+}
+
+/* =====================================================
+   5. NAVIGASI HALAMAN
+===================================================== */
+
+const JUDUL_HALAMAN = {
+  dashboard: "Dashboard",
+  buat: "Buat Kwitansi",
+  konsumen: "Data Konsumen",
+  riwayat: "Riwayat Kwitansi",
+  pengaturan: "Pengaturan"
+};
+
 function bukaHalaman(nama) {
-  document.querySelectorAll(".page").forEach(el =>
-    el.classList.remove("active")
-  );
-
-  document.querySelectorAll(".nav").forEach(el =>
-    el.classList.remove("active")
-  );
-
   const halaman = $(nama);
   if (!halaman) return;
 
+  document.querySelectorAll(".page").forEach(item => {
+    item.classList.remove("active");
+  });
+
   halaman.classList.add("active");
 
-  document.querySelectorAll('.nav[data-page="' + nama + '"]').forEach(el =>
-    el.classList.add("active")
-  );
-
-  const judul = {
-    dashboard: "Dashboard",
-    buat: "Buat Kwitansi",
-    konsumen: "Data Konsumen",
-    riwayat: "Riwayat Kwitansi",
-    pengaturan: "Pengaturan"
-  };
-
-  $("pageTitle").textContent = judul[nama] || "KWITANSIKU";
-
-  if (nama === "buat") {
-    if (!kwitansiAktifId) {
-      $("nomor").value = nomorBaru();
-      $("tanggal").value = tanggalHariIni();
-    }
-    isiPilihanKonsumen();
+  if ($("pageTitle")) {
+    $("pageTitle").textContent =
+      JUDUL_HALAMAN[nama] || "KWITANSIKU";
   }
 
-  if (nama === "konsumen") tampilkanKonsumen();
-  if (nama === "riwayat") tampilkanRiwayat();
-  if (nama === "dashboard") perbaruiDashboard();
+  document.querySelectorAll(".bottom-nav-item").forEach(item => {
+    item.classList.toggle(
+      "active",
+      item.dataset.page === nama
+    );
+  });
 }
 
-document.querySelectorAll(".nav[data-page]").forEach(tombol => {
-  tombol.addEventListener("click", () =>
-    bukaHalaman(tombol.dataset.page)
-  );
+document.querySelectorAll(".bottom-nav-item").forEach(tombol => {
+  tombol.addEventListener("click", () => {
+    bukaHalaman(tombol.dataset.page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 });
 
 document.querySelectorAll("[data-goto]").forEach(tombol => {
-  tombol.addEventListener("click", () =>
-    bukaHalaman(tombol.dataset.goto)
-  );
+  tombol.addEventListener("click", () => {
+    bukaHalaman(tombol.dataset.goto);
+  });
 });
 
 /* =====================================================
-   DATA KONSUMEN
+   6. DARK MODE DAN LIGHT MODE
+===================================================== */
+
+function terapkanTema(tema) {
+  const gelap = tema === "dark";
+
+  document.body.classList.toggle("dark-mode", gelap);
+
+  if ($("themeIcon")) {
+    $("themeIcon").textContent = gelap ? "☀" : "☾";
+  }
+
+  const meta = document.querySelector(
+    'meta[name="theme-color"]'
+  );
+
+  if (meta) {
+    meta.content = gelap ? "#101827" : "#102544";
+  }
+
+  try {
+    localStorage.setItem(KEY_TEMA, gelap ? "dark" : "light");
+  } catch (error) {
+    console.warn("Tema tidak dapat disimpan:", error);
+  }
+}
+
+let temaAwal = TEMA_DEFAULT;
+
+try {
+  temaAwal = localStorage.getItem(KEY_TEMA) || TEMA_DEFAULT;
+} catch (error) {
+  console.warn(error);
+}
+
+terapkanTema(temaAwal);
+
+if ($("btnTheme")) {
+  $("btnTheme").addEventListener("click", () => {
+    terapkanTema(
+      document.body.classList.contains("dark-mode")
+        ? "light"
+        : "dark"
+    );
+  });
+}
+
+/* =====================================================
+   AKHIR BAGIAN 1/3
+===================================================== */
+
+/* =====================================================
+   KWITANSIKU - SCRIPT FINAL
+   BAGIAN 2/3
+   KONSUMEN, KWITANSI, EDIT, RIWAYAT, DASHBOARD
+===================================================== */
+
+/* =====================================================
+   7. DATA KONSUMEN
+   KONSUMEN DIBENTUK DARI KWITANSI TERSIMPAN
 ===================================================== */
 
 function daftarKonsumen() {
@@ -216,646 +319,240 @@ function daftarKonsumen() {
     if (!nama) return;
 
     const hp = String(k.hp || "").trim();
-    const kunci = hp
-      ? "hp:" + hp.replace(/\D/g, "")
-      : "nama:" + nama.toLowerCase();
+    const kunci = (hp || nama).toLowerCase();
 
     const lama = hasil.get(kunci);
 
-    if (!lama || String(k.tanggal) > String(lama.tanggal)) {
+    if (!lama || String(k.dibuat || "") > String(lama.dibuat || "")) {
       hasil.set(kunci, {
         nama,
         hp,
         alamat: k.alamat || "",
-        tanggal: k.tanggal
+        dibuat: k.dibuat || "",
+        jumlah: (lama?.jumlah || 0) + 1
       });
+    } else {
+      lama.jumlah++;
     }
   });
 
-  return [...hasil.values()].sort((a, b) =>
-    a.nama.localeCompare(b.nama)
+  return Array.from(hasil.values()).sort((a, b) =>
+    a.nama.localeCompare(b.nama, "id")
   );
 }
 
 function isiPilihanKonsumen() {
-  const pilihan = $("pilihKonsumen");
-  const sebelumnya = pilihan.value;
+  const pilih = $("pilihKonsumen");
+  if (!pilih) return;
+
   const konsumen = daftarKonsumen();
 
-  pilihan.innerHTML =
-    '<option value="baru">＋ Konsumen Baru</option>';
-
-  konsumen.forEach((k, index) => {
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = k.nama + (k.hp ? " - " + k.hp : "");
-    pilihan.appendChild(option);
-  });
-
-  if (sebelumnya !== "baru" &&
-      Number(sebelumnya) < konsumen.length) {
-    pilihan.value = sebelumnya;
-  } else {
-    pilihan.value = "baru";
-  }
+  pilih.innerHTML =
+    '<option value="">Pilih konsumen tersimpan (opsional)</option>' +
+    konsumen.map(k => `
+      <option value="${aman(k.nama)}" data-hp="${aman(k.hp)}"
+        data-alamat="${aman(k.alamat)}">
+        ${aman(k.nama)}
+      </option>
+    `).join("");
 }
 
-$("pilihKonsumen").addEventListener("change", () => {
-  const nilai = $("pilihKonsumen").value;
+if ($("pilihKonsumen")) {
+  $("pilihKonsumen").addEventListener("change", event => {
+    const opsi = event.target.selectedOptions[0];
+    if (!opsi || !opsi.value) return;
 
-  if (nilai === "baru") {
-    $("nama").value = "";
-    $("hp").value = "";
-    $("alamat").value = "";
+    $("nama").value = opsi.value;
+    $("hp").value = opsi.dataset.hp || "";
+    $("alamat").value = opsi.dataset.alamat || "";
+  });
+}
+
+function tampilkanKonsumen() {
+  const tabel = $("tabelKonsumen");
+  if (!tabel) return;
+
+  const kata = ($("cariKonsumen")?.value || "").toLowerCase();
+
+  const hasil = daftarKonsumen().filter(k =>
+    [k.nama, k.hp, k.alamat].join(" ").toLowerCase().includes(kata)
+  );
+
+  if (!hasil.length) {
+    tabel.innerHTML = `
+      <tr>
+        <td colspan="4" class="empty-state">
+          Belum ada data konsumen.
+        </td>
+      </tr>
+    `;
     return;
   }
 
-  const konsumen = daftarKonsumen()[Number(nilai)];
-  if (!konsumen) return;
-
-  $("nama").value = konsumen.nama;
-  $("hp").value = konsumen.hp;
-  $("alamat").value = konsumen.alamat;
-});
+  tabel.innerHTML = hasil.map(k => `
+    <tr>
+      <td>${aman(k.nama)}</td>
+      <td>${aman(k.hp || "-")}</td>
+      <td>${aman(k.alamat || "-")}</td>
+      <td>${k.jumlah}</td>
+    </tr>
+  `).join("");
+}
 
 /* =====================================================
-   SIMPAN KWITANSI
+   8. SIMPAN KWITANSI
 ===================================================== */
 
 function simpanKwitansi(diam = false) {
-  const nama = $("nama").value.trim();
-  const nominal = Number($("nominal").value);
+  const namaPerusahaan = String(pengaturan.nama || "").trim();
+  const nama = $("nama")?.value.trim() || "";
+  const hp = $("hp")?.value.trim() || "";
+  const alamat = $("alamat")?.value.trim() || "";
+  const nominal = Number($("nominal")?.value || 0);
+  const metode = $("metode")?.value || "";
+  const keterangan = $("keterangan")?.value.trim() || "";
 
-  if (!pengaturan.nama) {
-    alert("Isi identitas perusahaan terlebih dahulu di Pengaturan.");
+  if (!namaPerusahaan) {
+    alert("Isi nama perusahaan terlebih dahulu di Pengaturan.");
     bukaHalaman("pengaturan");
-    $("perusahaan").focus();
     return null;
   }
 
   if (!nama) {
     alert("Nama konsumen wajib diisi.");
-    $("nama").focus();
+    $("nama")?.focus();
     return null;
   }
 
-  if (!Number.isFinite(nominal) || nominal <= 0) {
-    alert("Jumlah uang harus lebih dari nol.");
-    $("nominal").focus();
+  if (!nominal || nominal <= 0) {
+    alert("Nominal pembayaran harus lebih dari nol.");
+    $("nominal")?.focus();
     return null;
   }
 
-  if (!$("keterangan").value.trim()) {
+  if (!keterangan) {
     alert("Keterangan pembayaran wajib diisi.");
-    $("keterangan").focus();
+    $("keterangan")?.focus();
     return null;
   }
 
+  const sekarang = new Date().toISOString();
   const lama = kwitansiAktifId
-    ? daftarKwitansi.find(item => item.id === kwitansiAktifId)
+    ? daftarKwitansi.find(k => k.id === kwitansiAktifId)
     : null;
 
   const data = {
-    ...(lama || {}),
-    id: lama ? lama.id : String(Date.now()),
-    nomor: lama ? lama.nomor : ($("nomor").value || nomorBaru()),
-    tanggal: lama ? ($("tanggal").value || tanggalHariIni()) : tanggalHariIni(),
-    tempat: pengaturan.tempat || "Bandung",
-    penerima: pengaturan.penerima || pengaturan.nama,
+    id: lama?.id || (
+      "KW-" + Date.now() + "-" +
+      Math.random().toString(36).slice(2, 7)
+    ),
+    nomor: lama?.nomor || nomorBaru(),
+    tanggal: lama?.tanggal || tanggalHariIni(),
+    tempat: pengaturan.tempat || "",
+    penerima: pengaturan.penerima || "",
     nama,
-    hp: $("hp").value.trim(),
-    alamat: $("alamat").value.trim(),
+    hp,
+    alamat,
     nominal,
-    metode: $("metode").value,
-    keterangan: $("keterangan").value.trim(),
-    perusahaan: { ...pengaturan },
-    dibuat: lama ? lama.dibuat : new Date().toISOString(),
-    diperbarui: new Date().toISOString()
+    metode,
+    keterangan,
+    perusahaan: namaPerusahaan,
+    dibuat: lama?.dibuat || sekarang,
+    diperbarui: sekarang
   };
 
-  const sebelumnya = [...daftarKwitansi];
-  const indexLama = daftarKwitansi.findIndex(item => item.id === data.id);
-
-  if (indexLama >= 0) daftarKwitansi[indexLama] = data;
-  else daftarKwitansi.push(data);
-
-  if (!simpanData()) {
-    daftarKwitansi = sebelumnya;
-    return null;
+  if (lama) {
+    const index = daftarKwitansi.findIndex(k => k.id === lama.id);
+    daftarKwitansi[index] = data;
+  } else {
+    daftarKwitansi.unshift(data);
+    kwitansiAktifId = data.id;
   }
 
-  kwitansiAktifId = data.id;
-  $("nomor").value = data.nomor;
-  $("tanggal").value = data.tanggal;
-  $("btnSimpan").textContent = "Simpan Perubahan";
-  $("statusForm").textContent =
-    "Tersimpan: " + data.nomor + ". Kwitansi siap diedit atau dicetak.";
+  if (!simpanData()) return null;
 
   perbaruiDashboard();
   tampilkanRiwayat();
   tampilkanKonsumen();
+  isiPilihanKonsumen();
+
+  if ($("nomor")) {
+    $("nomor").value = data.nomor;
+  }
+
+  if ($("statusForm")) {
+    $("statusForm").textContent = lama
+      ? "Perubahan kwitansi berhasil disimpan."
+      : "Kwitansi berhasil disimpan.";
+  }
 
   if (!diam) {
     alert(lama
-      ? "Perubahan kwitansi berhasil disimpan."
-      : "Kwitansi berhasil disimpan. Data konsumen otomatis tersimpan."
-    );
+      ? "Kwitansi berhasil diperbarui."
+      : "Kwitansi berhasil disimpan.");
   }
 
   return data;
 }
 
-$("receiptForm").addEventListener("submit", event => {
-  event.preventDefault();
-  simpanKwitansi(false);
-});
-
 /* =====================================================
-   TABEL KONSUMEN
+   9. FORM KWITANSI
 ===================================================== */
 
-function tampilkanKonsumen() {
-  const kata = ($("cariKonsumen").value || "").toLowerCase();
-
-  const hasil = daftarKonsumen().filter(k =>
-    k.nama.toLowerCase().includes(kata) ||
-    k.hp.toLowerCase().includes(kata) ||
-    k.alamat.toLowerCase().includes(kata)
-  );
-
-  $("tabelKonsumen").innerHTML = hasil.length
-    ? hasil.map(k => `
-      <tr>
-        <td><strong>${aman(k.nama)}</strong></td>
-        <td>${aman(k.hp || "-")}</td>
-        <td>${aman(k.alamat || "-")}</td>
-        <td>${tanggalIndonesia(k.tanggal)}</td>
-      </tr>
-    `).join("")
-    : '<tr><td colspan="4">Belum ada data konsumen.</td></tr>';
-}
-
-$("cariKonsumen").addEventListener("input", tampilkanKonsumen);
-
-/* =====================================================
-   RIWAYAT KWITANSI
-===================================================== */
-
-function tampilkanRiwayat() {
-  const kata = ($("cariKwitansi").value || "").toLowerCase();
-
-  const hasil = [...daftarKwitansi].reverse().filter(k =>
-    String(k.nomor || "").toLowerCase().includes(kata) ||
-    String(k.nama || "").toLowerCase().includes(kata)
-  );
-
-  $("tabelKwitansi").innerHTML = hasil.length
-    ? hasil.map(k => `
-      <tr>
-        <td><strong>${aman(k.nomor)}</strong></td>
-        <td>${tanggalIndonesia(k.tanggal)}</td>
-        <td>${aman(k.nama)}</td>
-        <td>${rupiah(k.nominal)}</td>
-        <td>
-          <button class="small-btn" onclick="cetakKwitansi('${aman(k.id)}')">
-            Cetak / PDF
-          </button>
-          <button class="small-btn danger" onclick="hapusKwitansi('${aman(k.id)}')">
-            Hapus
-          </button>
-        </td>
-      </tr>
-    `).join("")
-    : '<tr><td colspan="5">Belum ada kwitansi.</td></tr>';
-}
-
-$("cariKwitansi").addEventListener("input", tampilkanRiwayat);
-
-/* =====================================================
-   CETAK KWITANSI - ANDROID NATIVE PRINTER
-===================================================== */
-
-async function cetakKwitansi(id) {
-  const k = daftarKwitansi.find(item =>
-    String(item.id) === String(id)
-  );
-
-  if (!k) {
-    alert("Data kwitansi tidak ditemukan.");
-    return;
-  }
-
-  const p = pengaturan;
-
-  const logo = p.logo || k.perusahaan?.logo || "";
-  const tandaTangan = p.signature || k.perusahaan?.signature || "";
-  const tempat = p.tempat || k.tempat || "Bandung";
-  const penerima = p.penerima || p.nama || k.penerima || "";
-
-  const logoUkuran = angkaDalamRentang(p.logoUkuran, 60, 180, 100);
-  const warnaJudul = warnaValid(p.warnaJudul, "#102544");
-  const warnaIsi = warnaValid(p.warnaIsi, "#334155");
-  const warnaNominal = warnaValid(p.warnaNominal, "#102544");
-
-  const watermarkAktif = p.watermarkAktif !== false;
-  const watermarkTeks = String(p.watermarkTeks || "LUNAS").trim();
-  const watermarkUkuran = angkaDalamRentang(
-    p.watermarkUkuran, 20, 150, 64
-  );
-  const watermarkWarna = warnaValid(
-    p.watermarkWarna, "#16803c"
-  );
-
-  const elemenLogo = logo
-    ? `<img src="${logo}" alt="Logo perusahaan">`
-    : "";
-
-  const elemenTandaTangan = tandaTangan
-    ? `<img class="kw-sign-img" src="${tandaTangan}" alt="Tanda tangan">`
-    : "";
-
-  const elemenWatermark = watermarkAktif && watermarkTeks
-    ? `<div class="kw-watermark" style="font-size:${watermarkUkuran}px;color:${watermarkWarna}">${aman(watermarkTeks)}</div>`
-    : "";
-
-  const isiKwitansi = `
-    <div class="kwitansi-print"
-      style="
-        --kw-logo-size:${logoUkuran}px;
-        --kw-title-color:${warnaJudul};
-        --kw-text-color:${warnaIsi};
-        --kw-amount-color:${warnaNominal};
-      ">
-
-      ${elemenWatermark}
-
-      <div class="kw-content">
-        <div class="kw-header">
-          <div class="kw-logo">${elemenLogo}</div>
-
-          <div class="kw-company">
-            <h2>${aman(p.nama || "")}</h2>
-            <p>${aman(p.alamat || "")}</p>
-            <p>${aman(p.telepon || "")}</p>
-          </div>
-
-          <div class="kw-header-label">BUKTI PEMBAYARAN</div>
-        </div>
-
-        <div class="kw-divider"></div>
-
-        <h1 class="kw-title">KWITANSI</h1>
-
-        <div class="kw-meta">
-          <div>
-            <strong>Nomor Kwitansi</strong><br>
-            ${aman(k.nomor || "-")}
-          </div>
-          <div>
-            <strong>Status Pembayaran</strong><br>
-            LUNAS
-          </div>
-        </div>
-
-        <div class="kw-recipient">
-          <div class="kw-label">TELAH DITERIMA DARI</div>
-          <div class="kw-name">${aman(k.nama || "-")}</div>
-          ${k.alamat ? `<p>${aman(k.alamat)}</p>` : ""}
-          ${k.hp ? `<p>${aman(k.hp)}</p>` : ""}
-        </div>
-
-        <div class="kw-payment">
-          <div>
-            <strong>JUMLAH UANG YANG DITERIMA</strong>
-            <div class="kw-amount">${rupiah(k.nominal)}</div>
-          </div>
-
-          <div>
-            <strong>TERBILANG</strong>
-            <div class="kw-terbilang">${aman(terbilang(k.nominal))}</div>
-          </div>
-
-          <div class="kw-detail">
-            <strong>KETERANGAN PEMBAYARAN</strong>
-            <p>${aman(k.keterangan || "-")}</p>
-          </div>
-
-          <div class="kw-method">
-            <strong>Metode Pembayaran:</strong>
-            ${aman(k.metode || "-")}
-          </div>
-        </div>
-
-        <div class="kw-footer">
-          <div class="kw-signature">
-            <p class="kw-place-date">
-              ${aman(tempat)}, ${tanggalIndonesia(k.tanggal)}
-            </p>
-            <p>Penerima,</p>
-            ${elemenTandaTangan}
-            <div class="kw-sign-space"></div>
-            <strong>${aman(penerima)}</strong>
-          </div>
-        </div>
-
-        <div class="kw-note">
-          Terima kasih atas kepercayaan Anda.
-        </div>
-      </div>
-    </div>
-  `;
-
-  $("printArea").innerHTML = isiKwitansi;
-
-  try {
-    // Tunggu gambar logo dan tanda tangan selesai dimuat.
-    const gambar = [...$("printArea").querySelectorAll("img")];
-
-    await Promise.all(gambar.map(img => {
-      if (img.complete) return Promise.resolve();
-
-      return new Promise(resolve => {
-        img.onload = resolve;
-        img.onerror = resolve;
-      });
-    }));
-
-    await Printer.printHtml({
-      name: `Kwitansi ${k.nomor || ""}`.trim(),
-      html: `
-        <!DOCTYPE html>
-        <html lang="id">
-        <head>
-          <meta charset="UTF-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>Kwitansi ${aman(k.nomor)}</title>
-          <style>
-            @page {
-              size: A4;
-              margin: 12mm;
-            }
-
-            * {
-              box-sizing: border-box;
-            }
-
-            body {
-              margin: 0;
-              padding: 0;
-              font-family: Arial, sans-serif;
-              color: var(--kw-text-color, #334155);
-              background: #fff;
-            }
-
-            .kwitansi-print {
-              position: relative;
-              width: 100%;
-              min-height: 260mm;
-              padding: 12mm;
-              overflow: hidden;
-              background: white;
-              color: var(--kw-text-color);
-            }
-
-            .kw-watermark {
-              position: absolute;
-              z-index: 0;
-              top: 50%;
-              left: 50%;
-              width: 100%;
-              text-align: center;
-              font-weight: 900;
-              opacity: .12;
-              transform: translate(-50%, -50%) rotate(-30deg);
-              pointer-events: none;
-              white-space: nowrap;
-            }
-
-            .kw-content {
-              position: relative;
-              z-index: 1;
-            }
-
-            .kw-header {
-              display: flex;
-              align-items: center;
-              gap: 15px;
-            }
-
-            .kw-logo img {
-              display: block;
-              max-width: var(--kw-logo-size);
-              max-height: var(--kw-logo-size);
-              object-fit: contain;
-            }
-
-            .kw-company {
-              flex: 1;
-            }
-
-            .kw-company h2 {
-              margin: 0 0 5px;
-              color: var(--kw-title-color);
-              font-size: 22px;
-            }
-
-            .kw-company p {
-              margin: 3px 0;
-              font-size: 11px;
-            }
-
-            .kw-header-label {
-              font-size: 10px;
-              font-weight: bold;
-              color: var(--kw-title-color);
-            }
-
-            .kw-divider {
-              height: 3px;
-              margin: 18px 0;
-              background: var(--kw-title-color);
-            }
-
-            .kw-title {
-              margin: 15px 0;
-              color: var(--kw-title-color);
-              font-size: 27px;
-              text-align: center;
-              letter-spacing: 3px;
-            }
-
-            .kw-meta {
-              display: flex;
-              justify-content: space-between;
-              gap: 20px;
-              margin: 20px 0;
-              padding: 12px;
-              background: #f3f5f8;
-              font-size: 12px;
-            }
-
-            .kw-recipient {
-              margin: 25px 0;
-            }
-
-            .kw-label {
-              margin-bottom: 8px;
-              font-size: 11px;
-              font-weight: bold;
-            }
-
-            .kw-name {
-              font-size: 19px;
-              font-weight: bold;
-              color: var(--kw-title-color);
-            }
-
-            .kw-recipient p {
-              margin: 4px 0;
-              font-size: 12px;
-            }
-
-            .kw-payment {
-              display: grid;
-              gap: 17px;
-              margin-top: 25px;
-            }
-
-            .kw-payment strong {
-              font-size: 11px;
-            }
-
-            .kw-amount {
-              margin-top: 7px;
-              padding: 13px;
-              border: 1px solid #d9e0e9;
-              color: var(--kw-amount-color);
-              font-size: 24px;
-              font-weight: bold;
-            }
-
-            .kw-terbilang {
-              margin-top: 7px;
-              font-size: 13px;
-              font-style: italic;
-            }
-
-            .kw-detail p {
-              margin-top: 7px;
-              font-size: 13px;
-              line-height: 1.6;
-            }
-
-            .kw-method {
-              font-size: 12px;
-            }
-
-            .kw-footer {
-              display: flex;
-              justify-content: flex-end;
-              margin-top: 35px;
-            }
-
-            .kw-signature {
-              width: 190px;
-              text-align: center;
-              font-size: 12px;
-            }
-
-            .kw-place-date {
-              margin-bottom: 15px;
-            }
-
-            .kw-sign-img {
-              display: block;
-              width: 150px;
-              height: 65px;
-              margin: 5px auto;
-              object-fit: contain;
-            }
-
-            .kw-sign-space {
-              height: 12px;
-            }
-
-            .kw-note {
-              margin-top: 30px;
-              padding-top: 10px;
-              border-top: 1px solid #d9e0e9;
-              font-size: 10px;
-              text-align: center;
-            }
-
-            @media print {
-              body {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-              }
-            }
-          </style>
-        </head>
-        <body>
-          ${isiKwitansi}
-        </body>
-        </html>
-      `
-    });
-
-  } catch (error) {
-    console.error("Gagal membuka menu cetak:", error);
-    alert(
-      "Menu cetak gagal dibuka. Pastikan plugin printer sudah terpasang dan APK sudah diperbarui."
-    );
-  }
-}
-
-/* =====================================================
-   CETAK DARI FORM
-===================================================== */
-
-$("btnCetak").addEventListener("click", async () => {
-  const form = $("receiptForm");
-  if (!form.reportValidity()) return;
-
-  const data = simpanKwitansi(true);
-  if (!data) return;
-
-  await cetakKwitansi(data.id);
-});
-
-/* =====================================================
-   PILIH / EDIT KWITANSI
-===================================================== */
-
-function isiPilihanEdit() {
-  const pilih = $("pilihEdit");
-  pilih.innerHTML = "";
-
-  if (!daftarKwitansi.length) {
-    pilih.innerHTML =
-      '<option value="">Belum ada kwitansi tersimpan</option>';
-    return;
-  }
-
-  [...daftarKwitansi].reverse().forEach(k => {
-    const opsi = document.createElement("option");
-    opsi.value = k.id;
-    opsi.textContent =
-      `${k.nomor || "Tanpa nomor"} — ${k.nama || "Tanpa nama"} — ${rupiah(k.nominal)}`;
-    pilih.appendChild(opsi);
+if ($("receiptForm")) {
+  $("receiptForm").addEventListener("submit", event => {
+    event.preventDefault();
+    simpanKwitansi(false);
   });
-
-  if (kwitansiAktifId &&
-      daftarKwitansi.some(k => k.id === kwitansiAktifId)) {
-    pilih.value = kwitansiAktifId;
-  }
 }
 
-function muatKwitansiKeForm(id) {
-  const k = daftarKwitansi.find(item =>
-    String(item.id) === String(id)
-  );
+if ($("btnSimpan")) {
+  $("btnSimpan").addEventListener("click", event => {
+    event.preventDefault();
+    simpanKwitansi(false);
+  });
+}
 
+/* =====================================================
+   10. RESET FORM
+===================================================== */
+
+function resetFormKwitansi() {
+  $("receiptForm")?.reset();
+
+  kwitansiAktifId = null;
+
+  if ($("nomor")) {
+    $("nomor").value = nomorBaru();
+  }
+
+  if ($("statusForm")) {
+    $("statusForm").textContent = "Siap membuat kwitansi baru.";
+  }
+
+  if ($("btnEdit")) $("btnEdit").hidden = true;
+  if ($("btnSimpan")) $("btnSimpan").hidden = false;
+}
+
+document.querySelectorAll("[data-reset-form]").forEach(tombol => {
+  tombol.addEventListener("click", resetFormKwitansi);
+});
+
+if ($("receiptForm")) {
+  $("receiptForm").addEventListener("reset", () => {
+    setTimeout(() => {
+      kwitansiAktifId = null;
+      if ($("nomor")) $("nomor").value = nomorBaru();
+    }, 0);
+  });
+}
+
+/* =====================================================
+   11. EDIT KWITANSI
+===================================================== */
+
+function editKwitansi(id) {
+  const k = daftarKwitansi.find(item => item.id === id);
   if (!k) {
     alert("Kwitansi tidak ditemukan.");
     return;
@@ -864,686 +561,1007 @@ function muatKwitansiKeForm(id) {
   kwitansiAktifId = k.id;
 
   $("nomor").value = k.nomor || "";
-  $("tanggal").value = k.tanggal || tanggalHariIni();
-  $("penerima").value = k.penerima || "";
   $("nama").value = k.nama || "";
   $("hp").value = k.hp || "";
   $("alamat").value = k.alamat || "";
-  $("nominal").value = Number(k.nominal) || "";
-  $("metode").value = k.metode || "Tunai";
+  $("nominal").value = k.nominal || "";
+  $("metode").value = k.metode || "";
   $("keterangan").value = k.keterangan || "";
 
-  $("btnSimpan").textContent = "Simpan Perubahan";
-  $("statusForm").textContent =
-    "Mode edit: " + (k.nomor || "kwitansi") +
-    ". Perubahan akan memperbarui data ini.";
+  if ($("statusForm")) {
+    $("statusForm").textContent = "Sedang mengedit " + k.nomor;
+  }
 
-  $("pilihEditWrap").hidden = true;
+  if ($("btnEdit")) $("btnEdit").hidden = false;
+  if ($("btnSimpan")) $("btnSimpan").hidden = true;
+
   bukaHalaman("buat");
 }
 
-$("btnEdit").addEventListener("click", () => {
-  if (!daftarKwitansi.length) {
-    alert("Belum ada kwitansi tersimpan untuk diedit.");
-    return;
-  }
+/* =====================================================
+   12. MUAT KWITANSI UNTUK DIEDIT
+===================================================== */
 
-  isiPilihanEdit();
-  $("pilihEditWrap").hidden = false;
-});
+if ($("btnMuatEdit")) {
+  $("btnMuatEdit").addEventListener("click", () => {
+    const id = $("pilihEdit")?.value;
 
-$("btnMuatEdit").addEventListener("click", () => {
-  const id = $("pilihEdit").value;
+    if (!id) {
+      alert("Pilih kwitansi yang ingin diedit.");
+      return;
+    }
 
-  if (!id) {
-    alert("Pilih kwitansi yang ingin diedit.");
-    return;
-  }
+    editKwitansi(id);
+  });
+}
 
-  muatKwitansiKeForm(id);
-});
+function isiPilihanEdit() {
+  const pilih = $("pilihEdit");
+  if (!pilih) return;
+
+  pilih.innerHTML =
+    '<option value="">Pilih nomor kwitansi</option>' +
+    daftarKwitansi.map(k => `
+      <option value="${aman(k.id)}">
+        ${aman(k.nomor)} - ${aman(k.nama)}
+      </option>
+    `).join("");
+}
 
 /* =====================================================
-   HAPUS KWITANSI
+   13. RIWAYAT KWITANSI
+===================================================== */
+
+function tampilkanRiwayat() {
+  const tabel = $("tabelKwitansi");
+  if (!tabel) return;
+
+  const kata = ($("cariKwitansi")?.value || "").toLowerCase();
+
+  const hasil = daftarKwitansi.filter(k =>
+    [
+      k.nomor,
+      k.nama,
+      k.hp,
+      k.keterangan,
+      k.perusahaan
+    ].join(" ").toLowerCase().includes(kata)
+  );
+
+  isiPilihanEdit();
+
+  if (!hasil.length) {
+    tabel.innerHTML = `
+      <tr>
+        <td colspan="6" class="empty-state">
+          Belum ada riwayat kwitansi.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tabel.innerHTML = hasil.map(k => `
+    <tr>
+      <td>${aman(k.nomor)}</td>
+      <td>${aman(tanggalIndonesia(k.tanggal))}</td>
+      <td>${aman(k.nama)}</td>
+      <td>${rupiah(k.nominal)}</td>
+      <td>
+        <div class="table-actions">
+          <button type="button"
+            onclick="cetakKwitansi('${aman(k.id)}')">
+            Cetak
+          </button>
+          <button type="button"
+            onclick="editKwitansi('${aman(k.id)}')">
+            Edit
+          </button>
+          <button type="button"
+            onclick="hapusKwitansi('${aman(k.id)}')">
+            Hapus
+          </button>
+        </div>
+      </td>
+    </tr>
+  `).join("");
+}
+
+if ($("cariKwitansi")) {
+  $("cariKwitansi").addEventListener("input", tampilkanRiwayat);
+}
+
+if ($("cariKonsumen")) {
+  $("cariKonsumen").addEventListener("input", tampilkanKonsumen);
+}
+
+/* =====================================================
+   14. HAPUS KWITANSI
 ===================================================== */
 
 function hapusKwitansi(id) {
-  const data = daftarKwitansi.find(k =>
-    String(k.id) === String(id)
-  );
+  const k = daftarKwitansi.find(item => item.id === id);
+  if (!k) return;
 
-  if (!data) return;
-
-  if (!confirm("Yakin ingin menghapus kwitansi " + data.nomor + "?")) {
+  if (!confirm(`Hapus kwitansi ${k.nomor} atas nama ${k.nama}?`)) {
     return;
   }
 
-  const sebelumnya = [...daftarKwitansi];
+  daftarKwitansi = daftarKwitansi.filter(item => item.id !== id);
 
-  daftarKwitansi = daftarKwitansi.filter(k =>
-    String(k.id) !== String(id)
-  );
+  if (!simpanData()) return;
 
-  if (!simpanData()) {
-    daftarKwitansi = sebelumnya;
-    return;
+  if (kwitansiAktifId === id) {
+    resetFormKwitansi();
   }
 
-  if (String(kwitansiAktifId) === String(id)) {
-    kwitansiAktifId = null;
-  }
-
+  perbaruiDashboard();
   tampilkanRiwayat();
   tampilkanKonsumen();
-  perbaruiDashboard();
+  isiPilihanKonsumen();
 }
 
 /* =====================================================
-   DASHBOARD
+   15. DASHBOARD
 ===================================================== */
 
 function perbaruiDashboard() {
-  $("totalKwitansi").textContent = daftarKwitansi.length;
+  const totalKwitansi = daftarKwitansi.length;
 
-  $("totalNominal").textContent = rupiah(
-    daftarKwitansi.reduce(
-      (total, k) => total + Number(k.nominal || 0), 0
-    )
+  const totalNominal = daftarKwitansi.reduce(
+    (jumlah, k) => jumlah + (Number(k.nominal) || 0),
+    0
   );
 
-  $("totalKonsumen").textContent = daftarKonsumen().length;
+  const totalKonsumen = daftarKonsumen().length;
+
+  if ($("totalKwitansi")) {
+    $("totalKwitansi").textContent = totalKwitansi;
+  }
+
+  if ($("totalNominal")) {
+    $("totalNominal").textContent = rupiah(totalNominal);
+  }
+
+  if ($("totalKonsumen")) {
+    $("totalKonsumen").textContent = totalKonsumen;
+  }
 }
 
 /* =====================================================
-   PENGATURAN PERUSAHAAN
+   AKHIR BAGIAN 2/3
+===================================================== */
+
+/* =====================================================
+   KWITANSIKU - SCRIPT FINAL
+   BAGIAN 3/3
+   PENGATURAN, LOGO, WATERMARK, TANDA TANGAN,
+   PREVIEW, ZOOM, DAN CETAK PDF ANDROID
+===================================================== */
+
+/* =====================================================
+   16. PENGATURAN PERUSAHAAN
 ===================================================== */
 
 function muatPengaturan() {
-  $("perusahaan").value = pengaturan.nama || "";
-  $("alamatPerusahaan").value = pengaturan.alamat || "";
-  $("teleponPerusahaan").value = pengaturan.telepon || "";
-  $("tempatPerusahaan").value = pengaturan.tempat || "Bandung";
-  $("namaPenerima").value = pengaturan.penerima || "";
+  const nilai = {
+    nama: "Nama Perusahaan",
+    alamat: "",
+    telepon: "",
+    tempat: "",
+    penerima: "",
+    logo: "",
+    logoUkuran: 100,
+    warnaJudul: "#102544",
+    warnaIsi: "#222222",
+    warnaNominal: "#102544",
+    watermarkAktif: true,
+    watermarkTeks: "LUNAS",
+    watermarkUkuran: 100,
+    watermarkWarna: "#d5d5d5",
+    signature: ""
+  };
 
-  $("watermarkAktif").checked =
-    pengaturan.watermarkAktif !== false;
+  pengaturan = { ...nilai, ...pengaturan };
 
-  $("watermarkTeks").value =
-    pengaturan.watermarkTeks || "LUNAS";
+  const pasangan = {
+    perusahaan: "nama",
+    alamatPerusahaan: "alamat",
+    teleponPerusahaan: "telepon",
+    tempatPerusahaan: "tempat",
+    namaPenerima: "penerima",
+    logoUkuran: "logoUkuran",
+    warnaJudul: "warnaJudul",
+    warnaIsi: "warnaIsi",
+    warnaNominal: "warnaNominal",
+    watermarkAktif: "watermarkAktif",
+    watermarkTeks: "watermarkTeks",
+    watermarkUkuran: "watermarkUkuran",
+    watermarkWarna: "watermarkWarna"
+  };
 
-  $("watermarkUkuran").value =
-    angkaDalamRentang(pengaturan.watermarkUkuran, 20, 150, 64);
+  Object.entries(pasangan).forEach(([id, kunci]) => {
+    const elemen = $(id);
+    if (!elemen) return;
 
-  $("watermarkWarna").value =
-    warnaValid(pengaturan.watermarkWarna, "#16803c");
-
-  $("logoUkuran").value =
-    angkaDalamRentang(pengaturan.logoUkuran, 60, 180, 100);
-
-  perbaruiLabelUkuranLogo();
-
-  $("warnaJudul").value =
-    warnaValid(pengaturan.warnaJudul, "#102544");
-
-  $("warnaIsi").value =
-    warnaValid(pengaturan.warnaIsi, "#334155");
-
-  $("warnaNominal").value =
-    warnaValid(pengaturan.warnaNominal, "#102544");
-
-  logoPerusahaan = pengaturan.logo || "";
+    if (elemen.type === "checkbox") {
+      elemen.checked = Boolean(pengaturan[kunci]);
+    } else {
+      elemen.value = pengaturan[kunci] ?? "";
+    }
+  });
 
   tampilkanLogo();
-  tampilkanTandaTanganTersimpan();
+  perbaruiNilaiUkuranLogo();
+  tampilkanPreviewTandaTangan();
+}
+
+function ambilPengaturanDariForm() {
+  const pasangan = {
+    perusahaan: "nama",
+    alamatPerusahaan: "alamat",
+    teleponPerusahaan: "telepon",
+    tempatPerusahaan: "tempat",
+    namaPenerima: "penerima",
+    logoUkuran: "logoUkuran",
+    warnaJudul: "warnaJudul",
+    warnaIsi: "warnaIsi",
+    warnaNominal: "warnaNominal",
+    watermarkAktif: "watermarkAktif",
+    watermarkTeks: "watermarkTeks",
+    watermarkUkuran: "watermarkUkuran",
+    watermarkWarna: "watermarkWarna"
+  };
+
+  Object.entries(pasangan).forEach(([id, kunci]) => {
+    const elemen = $(id);
+    if (!elemen) return;
+
+    pengaturan[kunci] = elemen.type === "checkbox"
+      ? elemen.checked
+      : elemen.type === "range"
+        ? Number(elemen.value)
+        : elemen.value;
+  });
+}
+
+if ($("companyForm")) {
+  $("companyForm").addEventListener("submit", event => {
+    event.preventDefault();
+
+    ambilPengaturanDariForm();
+
+    if (!String(pengaturan.nama || "").trim()) {
+      alert("Nama perusahaan wajib diisi.");
+      return;
+    }
+
+    if (simpanPengaturan()) {
+      alert("Pengaturan perusahaan berhasil disimpan.");
+      tampilkanLogo();
+      perbaruiDashboard();
+    }
+  });
 }
 
 /* =====================================================
-   UKURAN LOGO
-===================================================== */
-
-function perbaruiLabelUkuranLogo() {
-  const ukuran = angkaDalamRentang(
-    $("logoUkuran").value, 60, 180, 100
-  );
-
-  $("logoUkuranValue").textContent = ukuran + " px";
-}
-
-$("logoUkuran").addEventListener("input", perbaruiLabelUkuranLogo);
-
-/* =====================================================
-   LOGO
+   17. LOGO PERUSAHAAN
 ===================================================== */
 
 function tampilkanLogo() {
-  $("logoPreview").src = logoPerusahaan || "";
-  $("logoPreview").style.display = logoPerusahaan ? "block" : "none";
+  const preview = $("logoPreview");
+  if (!preview) return;
+
+  if (pengaturan.logo) {
+    preview.innerHTML = `
+      <img src="${pengaturan.logo}"
+        alt="Logo perusahaan"
+        style="max-width:100%;max-height:100px;object-fit:contain">
+    `;
+  } else {
+    preview.innerHTML = "<span>Belum ada logo</span>";
+  }
 }
 
-$("logoInput").addEventListener("change", event => {
-  const file = event.target.files[0];
-  if (!file) return;
+if ($("logoInput")) {
+  $("logoInput").addEventListener("change", event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-  if (!file.type.startsWith("image/")) {
-    alert("Silakan pilih file gambar.");
-    event.target.value = "";
-    return;
-  }
+    if (!file.type.startsWith("image/")) {
+      alert("File harus berupa gambar.");
+      event.target.value = "";
+      return;
+    }
 
-  if (file.size > 2 * 1024 * 1024) {
-    alert("Ukuran logo maksimal 2 MB.");
-    event.target.value = "";
-    return;
-  }
+    if (file.size > 2 * 1024 * 1024) {
+      alert("Ukuran logo maksimal 2 MB.");
+      event.target.value = "";
+      return;
+    }
 
-  const reader = new FileReader();
+    const reader = new FileReader();
 
-  reader.onload = () => {
-    logoPerusahaan = reader.result;
+    reader.onload = () => {
+      pengaturan.logo = reader.result;
+
+      if (simpanPengaturan()) {
+        tampilkanLogo();
+        alert("Logo berhasil disimpan.");
+      }
+    };
+
+    reader.onerror = () => alert("Gagal membaca file logo.");
+
+    reader.readAsDataURL(file);
+  });
+}
+
+if ($("hapusLogo")) {
+  $("hapusLogo").addEventListener("click", () => {
+    if (!confirm("Hapus logo perusahaan?")) return;
+
+    pengaturan.logo = "";
+    simpanPengaturan();
     tampilkanLogo();
-  };
 
-  reader.onerror = () => alert("Logo gagal dibaca.");
-  reader.readAsDataURL(file);
-});
+    if ($("logoInput")) $("logoInput").value = "";
+  });
+}
 
-$("hapusLogo").addEventListener("click", () => {
-  logoPerusahaan = "";
-  $("logoInput").value = "";
-  tampilkanLogo();
-});
+function perbaruiNilaiUkuranLogo() {
+  const range = $("logoUkuran");
+  const label = $("logoUkuranValue");
+
+  if (range && label) {
+    label.textContent = range.value + "%";
+  }
+}
+
+if ($("logoUkuran")) {
+  $("logoUkuran").addEventListener("input", () => {
+    perbaruiNilaiUkuranLogo();
+  });
+}
 
 /* =====================================================
-   SIMPAN PENGATURAN
+   18. WATERMARK
 ===================================================== */
 
-$("companyForm").addEventListener("submit", event => {
-  event.preventDefault();
+if ($("watermarkAktif")) {
+  $("watermarkAktif").addEventListener("change", () => {
+    pengaturan.watermarkAktif = $("watermarkAktif").checked;
+  });
+}
 
-  const dataBaru = {
-    ...pengaturan,
-
-    nama: $("perusahaan").value.trim(),
-    alamat: $("alamatPerusahaan").value.trim(),
-    telepon: $("teleponPerusahaan").value.trim(),
-    tempat: $("tempatPerusahaan").value.trim() || "Bandung",
-    penerima: $("namaPenerima").value.trim(),
-
-    logo: logoPerusahaan,
-
-    logoUkuran: angkaDalamRentang(
-      $("logoUkuran").value, 60, 180, 100
-    ),
-
-    warnaJudul: warnaValid($("warnaJudul").value, "#102544"),
-    warnaIsi: warnaValid($("warnaIsi").value, "#334155"),
-    warnaNominal: warnaValid($("warnaNominal").value, "#102544"),
-
-    watermarkAktif: $("watermarkAktif").checked,
-    watermarkTeks: $("watermarkTeks").value.trim() || "LUNAS",
-    watermarkUkuran: angkaDalamRentang(
-      $("watermarkUkuran").value, 20, 150, 64
-    ),
-    watermarkWarna: warnaValid(
-      $("watermarkWarna").value, "#16803c"
-    )
-  };
-
-  if (!dataBaru.nama) {
-    alert("Nama perusahaan wajib diisi.");
-    $("perusahaan").focus();
-    return;
-  }
-
-  const sebelumnya = pengaturan;
-  pengaturan = dataBaru;
-
-  if (!simpanPengaturan()) {
-    pengaturan = sebelumnya;
-    return;
-  }
-
-  perbaruiLabelUkuranLogo();
-  alert("Pengaturan perusahaan berhasil disimpan.");
-});
+if ($("watermarkUkuran")) {
+  $("watermarkUkuran").addEventListener("input", () => {
+    pengaturan.watermarkUkuran = Number($("watermarkUkuran").value);
+  });
+}
 
 /* =====================================================
-   TANDA TANGAN DIGITAL
+   19. TANDA TANGAN DIGITAL
 ===================================================== */
 
 const signatureCanvas = $("signatureCanvas");
-const signatureCtx = signatureCanvas.getContext("2d");
+const signatureContext = signatureCanvas?.getContext("2d");
 
 let sedangMenggambar = false;
 let adaCoretan = false;
 
-signatureCtx.strokeStyle = "#172b4d";
-signatureCtx.lineWidth = 4;
-signatureCtx.lineCap = "round";
-signatureCtx.lineJoin = "round";
+if (signatureContext) {
+  signatureContext.lineWidth = 4;
+  signatureContext.lineCap = "round";
+  signatureContext.lineJoin = "round";
+  signatureContext.strokeStyle = "#172b4d";
 
-function posisiPointer(event) {
-  const r = signatureCanvas.getBoundingClientRect();
+  function posisiPointer(event) {
+    const rect = signatureCanvas.getBoundingClientRect();
 
-  return {
-    x: (event.clientX - r.left) *
-      signatureCanvas.width / r.width,
-    y: (event.clientY - r.top) *
-      signatureCanvas.height / r.height
-  };
+    return {
+      x: (event.clientX - rect.left) *
+        signatureCanvas.width / rect.width,
+      y: (event.clientY - rect.top) *
+        signatureCanvas.height / rect.height
+    };
+  }
+
+  signatureCanvas.addEventListener("pointerdown", event => {
+    sedangMenggambar = true;
+    adaCoretan = true;
+
+    signatureCanvas.setPointerCapture(event.pointerId);
+
+    const posisi = posisiPointer(event);
+
+    signatureContext.beginPath();
+    signatureContext.moveTo(posisi.x, posisi.y);
+  });
+
+  signatureCanvas.addEventListener("pointermove", event => {
+    if (!sedangMenggambar) return;
+
+    const posisi = posisiPointer(event);
+
+    signatureContext.lineTo(posisi.x, posisi.y);
+    signatureContext.stroke();
+  });
+
+  function selesaiMenggambar() {
+    sedangMenggambar = false;
+  }
+
+  signatureCanvas.addEventListener("pointerup", selesaiMenggambar);
+  signatureCanvas.addEventListener("pointercancel", selesaiMenggambar);
 }
 
-signatureCanvas.addEventListener("pointerdown", event => {
-  sedangMenggambar = true;
-  adaCoretan = true;
-  signatureCanvas.setPointerCapture(event.pointerId);
+function hapusCoretan() {
+  if (!signatureContext) return;
 
-  const p = posisiPointer(event);
-  signatureCtx.beginPath();
-  signatureCtx.moveTo(p.x, p.y);
-});
-
-signatureCanvas.addEventListener("pointermove", event => {
-  if (!sedangMenggambar) return;
-
-  const p = posisiPointer(event);
-  signatureCtx.lineTo(p.x, p.y);
-  signatureCtx.stroke();
-});
-
-["pointerup", "pointercancel", "pointerleave"].forEach(nama => {
-  signatureCanvas.addEventListener(nama, () => {
-    sedangMenggambar = false;
-  });
-});
-
-function tampilkanTandaTanganTersimpan() {
-  const img = $("signaturePreview");
-
-  img.src = pengaturan.signature || "";
-  img.style.display = pengaturan.signature ? "block" : "none";
-
-  signatureCtx.clearRect(
-    0, 0, signatureCanvas.width, signatureCanvas.height
+  signatureContext.clearRect(
+    0, 0,
+    signatureCanvas.width,
+    signatureCanvas.height
   );
 
   adaCoretan = false;
+}
+
+function tampilkanPreviewTandaTangan() {
+  const preview = $("signaturePreview");
+  if (!preview) return;
 
   if (pengaturan.signature) {
-    const gambar = new Image();
-
-    gambar.onload = () => {
-      signatureCtx.clearRect(
-        0, 0, signatureCanvas.width, signatureCanvas.height
-      );
-
-      signatureCtx.drawImage(
-        gambar,
-        0,
-        0,
-        signatureCanvas.width,
-        signatureCanvas.height
-      );
-    };
-
-    gambar.src = pengaturan.signature;
+    preview.innerHTML = `
+      <img src="${pengaturan.signature}"
+        alt="Tanda tangan tersimpan"
+        style="max-width:180px;max-height:70px;object-fit:contain">
+    `;
+  } else {
+    preview.textContent = "Belum ada tanda tangan tersimpan.";
   }
 }
 
-$("simpanTandaTangan").addEventListener("click", () => {
-  if (!adaCoretan) {
-    alert("Silakan gambar tanda tangan terlebih dahulu.");
-    return;
-  }
+if ($("hapusCoretan")) {
+  $("hapusCoretan").addEventListener("click", hapusCoretan);
+}
 
-  const sebelumnya = pengaturan.signature;
-
-  try {
-    pengaturan.signature = signatureCanvas.toDataURL("image/png");
-
-    if (!simpanPengaturan()) {
-      pengaturan.signature = sebelumnya;
+if ($("simpanTandaTangan")) {
+  $("simpanTandaTangan").addEventListener("click", () => {
+    if (!adaCoretan) {
+      alert("Buat tanda tangan terlebih dahulu.");
       return;
     }
 
-    tampilkanTandaTanganTersimpan();
-    alert("Tanda tangan digital berhasil disimpan.");
-  } catch (error) {
-    alert("Tanda tangan gagal disimpan. Coba gambar ulang.");
-  }
-});
+    pengaturan.signature = signatureCanvas.toDataURL("image/png");
 
-$("hapusCoretan").addEventListener("click", () => {
-  signatureCtx.clearRect(
-    0, 0, signatureCanvas.width, signatureCanvas.height
+    if (simpanPengaturan()) {
+      tampilkanPreviewTandaTangan();
+      alert("Tanda tangan berhasil disimpan.");
+    }
+  });
+}
+
+if ($("hapusTandaTanganTersimpan")) {
+  $("hapusTandaTanganTersimpan").addEventListener("click", () => {
+    if (!confirm("Hapus tanda tangan tersimpan?")) return;
+
+    pengaturan.signature = "";
+    simpanPengaturan();
+    tampilkanPreviewTandaTangan();
+  });
+}
+
+/* =====================================================
+   20. DESAIN KWITANSI
+===================================================== */
+
+function buatIsiKwitansi(k) {
+  const warnaJudul = warnaValid(pengaturan.warnaJudul, "#102544");
+  const warnaIsi = warnaValid(pengaturan.warnaIsi, "#222222");
+  const warnaNominal = warnaValid(pengaturan.warnaNominal, "#102544");
+
+  const ukuranLogo = angkaDalamRentang(
+    pengaturan.logoUkuran,
+    30,
+    200
   );
-  adaCoretan = false;
-});
 
-$("hapusTandaTanganTersimpan").addEventListener("click", () => {
-  if (!confirm("Hapus tanda tangan yang tersimpan?")) return;
+  const watermarkAktif = Boolean(pengaturan.watermarkAktif);
+  const watermarkTeks = aman(pengaturan.watermarkTeks || "LUNAS");
+  const watermarkUkuran = angkaDalamRentang(
+    pengaturan.watermarkUkuran,
+    30,
+    180
+  );
 
-  const sebelumnya = pengaturan.signature;
-  delete pengaturan.signature;
+  const logo = pengaturan.logo
+    ? `<img class="receipt-logo" src="${pengaturan.logo}"
+        style="width:${ukuranLogo}px" alt="Logo">`
+    : "";
 
-  if (!simpanPengaturan()) {
-    pengaturan.signature = sebelumnya;
+  const watermark = watermarkAktif
+    ? `<div class="receipt-watermark"
+        style="font-size:${watermarkUkuran}px">${watermarkTeks}</div>`
+    : "";
+
+  const tandaTangan = pengaturan.signature
+    ? `<img class="receipt-signature"
+        src="${pengaturan.signature}" alt="Tanda tangan">`
+    : "";
+
+  const namaPerusahaan = aman(k.perusahaan || pengaturan.nama || "");
+  const tanggal = tanggalIndonesia(k.tanggal);
+  const tempatTanggal = [k.tempat || pengaturan.tempat, tanggal]
+    .filter(Boolean).join(", ");
+
+  return `
+  <style>
+    .receipt-paper {
+      position:relative;
+      width:794px;
+      min-height:1123px;
+      box-sizing:border-box;
+      padding:65px 65px 55px;
+      background:#fff;
+      color:${warnaIsi};
+      font-family:Arial,sans-serif;
+      overflow:hidden;
+    }
+
+    .receipt-watermark {
+      position:absolute;
+      top:48%;
+      left:50%;
+      transform:translate(-50%,-50%) rotate(-28deg);
+      color:${warnaJudul};
+      opacity:.09;
+      font-weight:900;
+      white-space:nowrap;
+      z-index:0;
+      pointer-events:none;
+    }
+
+    .receipt-inner {
+      position:relative;
+      z-index:1;
+    }
+
+    .receipt-header {
+      display:flex;
+      align-items:center;
+      gap:22px;
+      border-bottom:3px solid ${warnaJudul};
+      padding-bottom:24px;
+    }
+
+    .receipt-logo {
+      max-height:115px;
+      object-fit:contain;
+    }
+
+    .receipt-company h1 {
+      font-size:27px;
+      margin:0 0 9px;
+      color:${warnaJudul};
+    }
+
+    .receipt-company p {
+      font-size:14px;
+      margin:4px 0;
+    }
+
+    .receipt-title {
+      text-align:center;
+      margin:35px 0 25px;
+      font-size:27px;
+      letter-spacing:5px;
+      color:${warnaJudul};
+    }
+
+    .receipt-number {
+      text-align:center;
+      font-size:16px;
+      margin-bottom:45px;
+    }
+
+    .receipt-row {
+      display:flex;
+      margin:22px 0;
+      font-size:18px;
+      line-height:1.5;
+    }
+
+    .receipt-label {
+      width:205px;
+      flex-shrink:0;
+    }
+
+    .receipt-value {
+      flex:1;
+      border-bottom:1px dotted #888;
+      padding-bottom:6px;
+    }
+
+    .receipt-amount {
+      margin:35px 0;
+      padding:22px;
+      border:2px solid ${warnaNominal};
+      text-align:center;
+      font-size:27px;
+      font-weight:bold;
+      color:${warnaNominal};
+    }
+
+    .receipt-words {
+      font-style:italic;
+      text-align:center;
+      margin:25px 0;
+      font-size:16px;
+    }
+
+    .receipt-footer {
+      display:flex;
+      justify-content:flex-end;
+      margin-top:65px;
+      text-align:center;
+    }
+
+    .receipt-sign {
+      width:230px;
+      font-size:15px;
+    }
+
+    .receipt-signature {
+      display:block;
+      max-width:190px;
+      max-height:90px;
+      margin:10px auto;
+      object-fit:contain;
+    }
+
+    .receipt-sign-name {
+      margin-top:8px;
+      font-weight:bold;
+      text-decoration:underline;
+    }
+
+    @page {
+      size:A4;
+      margin:0;
+    }
+
+    @media print {
+      body {
+        margin:0;
+        padding:0;
+      }
+      .receipt-paper {
+        width:210mm;
+        min-height:297mm;
+        page-break-after:always;
+      }
+    }
+  </style>
+
+  <div class="receipt-paper">
+    ${watermark}
+
+    <div class="receipt-inner">
+      <div class="receipt-header">
+        ${logo}
+
+        <div class="receipt-company">
+          <h1>${namaPerusahaan}</h1>
+          <p>${aman(pengaturan.alamat || "")}</p>
+          <p>${aman(pengaturan.telepon || "")}</p>
+        </div>
+      </div>
+
+      <h2 class="receipt-title">KWITANSI</h2>
+
+      <div class="receipt-number">
+        Nomor: <strong>${aman(k.nomor)}</strong>
+      </div>
+
+      <div class="receipt-row">
+        <div class="receipt-label">Telah diterima dari</div>
+        <div class="receipt-value">${aman(k.nama)}</div>
+      </div>
+
+      <div class="receipt-row">
+        <div class="receipt-label">Nominal uang</div>
+        <div class="receipt-value">${rupiah(k.nominal)}</div>
+      </div>
+
+      <div class="receipt-row">
+        <div class="receipt-label">Untuk pembayaran</div>
+        <div class="receipt-value">${aman(k.keterangan)}</div>
+      </div>
+
+      <div class="receipt-amount">
+        ${rupiah(k.nominal)}
+      </div>
+
+      <div class="receipt-words">
+        Terbilang: ${aman(terbilang(k.nominal))}
+      </div>
+
+      <div class="receipt-row">
+        <div class="receipt-label">Metode pembayaran</div>
+        <div class="receipt-value">${aman(k.metode || "-")}</div>
+      </div>
+
+      <div class="receipt-footer">
+        <div class="receipt-sign">
+          <div>${aman(tempatTanggal)}</div>
+          <div>Penerima,</div>
+          ${tandaTangan}
+          <div class="receipt-sign-name">
+            ${aman(k.penerima || pengaturan.penerima || "")}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  `;
+}
+
+/* =====================================================
+   21. MEMBUAT DOKUMEN CETAK
+===================================================== */
+
+function buatDokumenCetak(k) {
+  const isi = buatIsiKwitansi(k);
+
+  return {
+    name: `Kwitansi ${k.nomor || ""}`.trim(),
+    html: `
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>${aman(k.nomor)}</title>
+      </head>
+      <body>
+        ${isi}
+      </body>
+      </html>
+    `
+  };
+}
+
+/* =====================================================
+   22. CETAK / PREVIEW KWITANSI
+===================================================== */
+
+async function cetakKwitansi(id) {
+  const k = daftarKwitansi.find(item => item.id === id);
+
+  if (!k) {
+    alert("Kwitansi tidak ditemukan.");
     return;
   }
 
-  signatureCtx.clearRect(
-    0, 0, signatureCanvas.width, signatureCanvas.height
-  );
-
-  $("signaturePreview").src = "";
-  $("signaturePreview").style.display = "none";
-  adaCoretan = false;
-});
-
-/* =====================================================
-   FORM KWITANSI BARU
-===================================================== */
-
-$("receiptForm").addEventListener("reset", () => {
-  kwitansiAktifId = null;
-
-  $("btnSimpan").textContent = "Simpan Kwitansi";
-  $("statusForm").textContent = "Mode: membuat kwitansi baru.";
-  $("pilihEditWrap").hidden = true;
-
-  setTimeout(() => {
-    $("tanggal").value = tanggalHariIni();
-    $("nomor").value = nomorBaru();
-    $("pilihKonsumen").value = "baru";
-  }, 0);
-});
-
-/* =====================================================
-   FUNGSI GLOBAL UNTUK TOMBOL RIWAYAT
-===================================================== */
-
-window.cetakKwitansi = cetakKwitansi;
-window.hapusKwitansi = hapusKwitansi;
-
-/* =====================================================
-   MULAI APLIKASI
-===================================================== */
-
-muatPengaturan();
-
-$("tanggal").value = tanggalHariIni();
-$("nomor").value = nomorBaru();
-
-isiPilihanKonsumen();
-tampilkanKonsumen();
-tampilkanRiwayat();
-perbaruiDashboard();
-bukaHalaman("dashboard");
-
-/* =====================================================
-   KWITANSIKU - INTEGRASI FITUR MOBILE FINAL
-   NAVIGASI + DARK MODE + PREVIEW + ZOOM
-   NOMOR KWITANSI TAHUNAN
-===================================================== */
-
-/* =====================================================
-   1. NOMOR KWITANSI: KW-001, RESET SETIAP TAHUN
-===================================================== */
-
-function nomorBaru() {
-  const tahun = String(new Date().getFullYear());
-
-  const nomorTahunIni = daftarKwitansi
-    .filter(k => String(k.tanggal || "").startsWith(tahun + "-"))
-    .map(k => {
-      const cocok = String(k.nomor || "").match(/^KW-(\d+)$/);
-      return cocok ? Number(cocok[1]) : 0;
-    });
-
-  const berikutnya = Math.max(0, ...nomorTahunIni) + 1;
-
-  return "KW-" + String(berikutnya).padStart(3, "0");
+  bukaPreview(buatDokumenCetak(k));
 }
 
-// Perbarui nomor yang tampil setelah fungsi baru aktif.
-$("nomor").value = nomorBaru();
+function bukaPreview(dokumen) {
+  dokumenCetakAktif = dokumen;
 
+  const preview = $("previewContent");
+  const modal = $("previewModal");
+
+  if (!preview || !modal) return;
+
+  const parser = new DOMParser();
+  const parsed = parser.parseFromString(dokumen.html, "text/html");
+
+  preview.innerHTML = "";
+
+  const styleAsli = parsed.querySelector("style");
+
+  if (styleAsli) {
+    const styleBaru = document.createElement("style");
+    styleBaru.textContent = styleAsli.textContent;
+    preview.appendChild(styleBaru);
+  }
+
+  const isi = document.createElement("div");
+  isi.innerHTML = parsed.body.innerHTML;
+  preview.appendChild(isi);
+
+  if ($("previewNomor")) {
+    $("previewNomor").textContent = dokumen.name;
+  }
+
+  modal.hidden = false;
+
+  requestAnimationFrame(aturZoomFit);
+}
 
 /* =====================================================
-   2. NAVIGASI BAWAH
+   23. TOMBOL CETAK DARI FORM
 ===================================================== */
 
-document.querySelectorAll(".bottom-nav-item").forEach(tombol => {
-  tombol.addEventListener("click", () => {
-    const halaman = tombol.dataset.page;
+if ($("btnCetak")) {
+  $("btnCetak").addEventListener("click", event => {
+    event.preventDefault();
 
-    bukaHalaman(halaman);
+    const data = simpanKwitansi(true);
+    if (!data) return;
 
-    document.querySelectorAll(".bottom-nav-item").forEach(item => {
-      item.classList.toggle("active", item === tombol);
-    });
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth"
-    });
-  });
-});
-
-// Sinkronkan menu aktif.
-function sinkronkanNavigasi() {
-  const halamanAktif = document.querySelector(".page.active");
-  if (!halamanAktif) return;
-
-  document.querySelectorAll(".bottom-nav-item").forEach(item => {
-    item.classList.toggle(
-      "active",
-      item.dataset.page === halamanAktif.id
-    );
+    bukaPreview(buatDokumenCetak(data));
   });
 }
 
-
 /* =====================================================
-   3. DARK MODE DAN LIGHT MODE
+   24. ZOOM PREVIEW
 ===================================================== */
-
-const KEY_TEMA = "kwitansiku_tema_v1";
-
-function terapkanTema(tema) {
-  const gelap = tema === "dark";
-
-  document.body.classList.toggle("dark-mode", gelap);
-
-  $("themeIcon").textContent = gelap ? "☀" : "☾";
-
-  const metaTheme = document.querySelector('meta[name="theme-color"]');
-
-  if (metaTheme) {
-    metaTheme.content = gelap ? "#101827" : "#102544";
-  }
-
-  try {
-    localStorage.setItem(KEY_TEMA, gelap ? "dark" : "light");
-  } catch (error) {
-    console.warn("Tema tidak dapat disimpan:", error);
-  }
-}
-
-let temaTersimpan = "light";
-
-try {
-  temaTersimpan = localStorage.getItem(KEY_TEMA) || "light";
-} catch (error) {
-  console.warn("Tema menggunakan mode terang.");
-}
-
-terapkanTema(temaTersimpan);
-
-$("btnTheme").addEventListener("click", () => {
-  const temaBaru = document.body.classList.contains("dark-mode")
-    ? "light"
-    : "dark";
-
-  terapkanTema(temaBaru);
-});
-
-
-/* =====================================================
-   4. PREVIEW KWITANSI SEBELUM CETAK
-===================================================== */
-
-// Simpan fungsi printer asli.
-const printerPrintHtmlAsli = Printer.printHtml.bind(Printer);
-
-let dokumenCetakAktif = null;
-let ukuranZoom = 0.75;
-
-const previewModal = $("previewModal");
-const previewContent = $("previewContent");
-const previewScale = $("previewScale");
-const previewViewport = $("previewViewport");
-
 
 function perbaruiZoom() {
-  previewScale.style.transform = "none";
-  previewScale.style.width = `${794 * ukuranZoom}px`;
-  previewScale.style.height = `${1123 * ukuranZoom}px`;
+  const skala = $("previewScale");
+  const konten = $("previewContent");
 
-  previewContent.style.transform = `scale(${ukuranZoom})`;
-  previewContent.style.transformOrigin = "top left";
+  if (!skala || !konten) return;
 
-  $("zoomValue").textContent =
-    Math.round(ukuranZoom * 100) + "%";
+  skala.style.transform = "none";
+  skala.style.width = `${794 * ukuranZoom}px`;
+  skala.style.height = `${1123 * ukuranZoom}px`;
+
+  konten.style.width = "794px";
+  konten.style.minHeight = "1123px";
+  konten.style.transform = `scale(${ukuranZoom})`;
+  konten.style.transformOrigin = "top left";
+
+  if ($("zoomValue")) {
+    $("zoomValue").textContent =
+      Math.round(ukuranZoom * 100) + "%";
+  }
 }
 
-
 function aturZoomFit() {
-  const lebar = previewViewport.clientWidth - 24;
+  const viewport = $("previewViewport");
+  if (!viewport) return;
 
   ukuranZoom = Math.min(
     1,
-    Math.max(0.35, lebar / 794)
+    Math.max(0.35, (viewport.clientWidth - 24) / 794)
   );
 
   perbaruiZoom();
-  previewViewport.scrollTop = 0;
-  previewViewport.scrollLeft = 0;
+
+  viewport.scrollTop = 0;
+  viewport.scrollLeft = 0;
 }
 
-function tampilkanPreview(options) {
-  dokumenCetakAktif = options;
-
-  const parser = new DOMParser();
-  const dokumen = parser.parseFromString(
-    options.html,
-    "text/html"
-  );
-
-  const gaya = dokumen.querySelector("style");
-  const isi = dokumen.body.innerHTML;
-
-  previewContent.innerHTML = "";
-
-  if (gaya) {
-    const styleBaru = document.createElement("style");
-    styleBaru.textContent = gaya.textContent;
-    previewContent.appendChild(styleBaru);
-  }
-
-  const areaDokumen = document.createElement("div");
-  areaDokumen.innerHTML = isi;
-
-  previewContent.appendChild(areaDokumen);
-
-  $("previewNomor").textContent = options.name || "Dokumen kwitansi";
-
-  previewModal.hidden = false;
-
-  requestAnimationFrame(() => {
-    aturZoomFit();
+if ($("btnZoomIn")) {
+  $("btnZoomIn").addEventListener("click", () => {
+    ukuranZoom = Math.min(1.5, ukuranZoom + 0.1);
+    perbaruiZoom();
   });
 }
 
-// Alihkan pemanggilan printer lama ke layar preview.
-Printer.printHtml = async function(options) {
-  tampilkanPreview(options);
-  return;
-};
+if ($("btnZoomOut")) {
+  $("btnZoomOut").addEventListener("click", () => {
+    ukuranZoom = Math.max(0.35, ukuranZoom - 0.1);
+    perbaruiZoom();
+  });
+}
 
-
-/* =====================================================
-   5. TOMBOL ZOOM
-===================================================== */
-
-$("btnZoomIn").addEventListener("click", () => {
-  ukuranZoom = Math.min(1.5, ukuranZoom + 0.1);
-  perbaruiZoom();
-});
-
-$("btnZoomOut").addEventListener("click", () => {
-  ukuranZoom = Math.max(0.35, ukuranZoom - 0.1);
-  perbaruiZoom();
-});
-
-$("btnFitPreview").addEventListener("click", aturZoomFit);
+if ($("btnFitPreview")) {
+  $("btnFitPreview").addEventListener("click", aturZoomFit);
+}
 
 window.addEventListener("resize", () => {
-  if (!previewModal.hidden) {
+  if ($("previewModal") && !$("previewModal").hidden) {
     aturZoomFit();
   }
 });
 
-
 /* =====================================================
-   6. TUTUP PREVIEW
+   25. TUTUP PREVIEW
 ===================================================== */
 
-$("btnTutupPreview").addEventListener("click", () => {
-  previewModal.hidden = true;
-  dokumenCetakAktif = null;
-});
-
+if ($("btnTutupPreview")) {
+  $("btnTutupPreview").addEventListener("click", () => {
+    $("previewModal").hidden = true;
+    dokumenCetakAktif = null;
+  });
+}
 
 /* =====================================================
-   7. CETAK / SIMPAN PDF DARI PREVIEW
+   26. CETAK PDF ANDROID
 ===================================================== */
 
-$("btnCetakPreview").addEventListener("click", async () => {
+async function jalankanCetak() {
   if (!dokumenCetakAktif) {
-    alert("Dokumen preview tidak ditemukan.");
+    alert("Dokumen kwitansi tidak tersedia.");
     return;
   }
 
   const tombol = $("btnCetakPreview");
-  tombol.disabled = true;
-  tombol.textContent = "Membuka printer...";
+
+  if (tombol) {
+    tombol.disabled = true;
+    tombol.textContent = "Membuka printer...";
+  }
 
   try {
-    await printerPrintHtmlAsli(dokumenCetakAktif);
+    if (Capacitor.isNativePlatform()) {
+      await Printer.printHtml({
+        name: dokumenCetakAktif.name,
+        html: dokumenCetakAktif.html
+      });
+    } else {
+      const area = $("printArea");
+
+      if (!area) {
+        throw new Error("Area cetak tidak ditemukan.");
+      }
+
+      area.innerHTML = dokumenCetakAktif.html;
+      window.print();
+    }
   } catch (error) {
-    console.error("Printer gagal:", error);
-    alert("Gagal membuka menu cetak Android.");
+    console.error("Gagal mencetak:", error);
+    alert("Tidak dapat membuka printer. Silakan coba lagi.");
   } finally {
-    tombol.disabled = false;
-    tombol.textContent = "Cetak PDF";
+    if (tombol) {
+      tombol.disabled = false;
+      tombol.textContent = "Cetak PDF";
+    }
   }
-});
+}
 
-
-/* =====================================================
-   8. SINKRONISASI NAVIGASI SAAT HALAMAN DIBUKA
-===================================================== */
-
-const bukaHalamanAsli = bukaHalaman;
-
-bukaHalaman = function(nama) {
-  bukaHalamanAsli(nama);
-  sinkronkanNavigasi();
-};
-
+if ($("btnCetakPreview")) {
+  $("btnCetakPreview").addEventListener("click", jalankanCetak);
+}
 
 /* =====================================================
-   SELESAI - KWITANSIKU MOBILE FINAL
+   27. TUTUP PREVIEW SETELAH KLIK DI LUAR
 ===================================================== */
 
+if ($("previewModal")) {
+  $("previewModal").addEventListener("click", event => {
+    if (event.target === $("previewModal")) {
+      $("previewModal").hidden = true;
+      dokumenCetakAktif = null;
+    }
+  });
+}
+
+/* =====================================================
+   28. FUNGSI GLOBAL UNTUK TOMBOL RIWAYAT
+===================================================== */
+
+window.cetakKwitansi = cetakKwitansi;
+window.editKwitansi = editKwitansi;
+window.hapusKwitansi = hapusKwitansi;
+
+/* =====================================================
+   29. INISIALISASI APLIKASI
+===================================================== */
+
+muatPengaturan();
+
+if ($("nomor")) {
+  $("nomor").value = nomorBaru();
+}
+
+if ($("tanggal")) {
+  $("tanggal").value = tanggalHariIni();
+}
+
+isiPilihanKonsumen();
+tampilkanRiwayat();
+tampilkanKonsumen();
+perbaruiDashboard();
+
+bukaHalaman("dashboard");
+
+/* =====================================================
+   AKHIR SCRIPT KWITANSIKU
+===================================================== */
