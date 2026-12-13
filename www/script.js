@@ -1279,3 +1279,268 @@ tampilkanKonsumen();
 tampilkanRiwayat();
 perbaruiDashboard();
 bukaHalaman("dashboard");
+
+/* =====================================================
+   KWITANSIKU - INTEGRASI FITUR MOBILE FINAL
+   NAVIGASI + DARK MODE + PREVIEW + ZOOM
+   NOMOR KWITANSI TAHUNAN
+===================================================== */
+
+/* =====================================================
+   1. NOMOR KWITANSI: KW-001, RESET SETIAP TAHUN
+===================================================== */
+
+function nomorBaru() {
+  const tahun = String(new Date().getFullYear());
+
+  const nomorTahunIni = daftarKwitansi
+    .filter(k => String(k.tanggal || "").startsWith(tahun + "-"))
+    .map(k => {
+      const cocok = String(k.nomor || "").match(/^KW-(\d+)$/);
+      return cocok ? Number(cocok[1]) : 0;
+    });
+
+  const berikutnya = Math.max(0, ...nomorTahunIni) + 1;
+
+  return "KW-" + String(berikutnya).padStart(3, "0");
+}
+
+// Perbarui nomor yang tampil setelah fungsi baru aktif.
+$("nomor").value = nomorBaru();
+
+
+/* =====================================================
+   2. NAVIGASI BAWAH
+===================================================== */
+
+document.querySelectorAll(".bottom-nav-item").forEach(tombol => {
+  tombol.addEventListener("click", () => {
+    const halaman = tombol.dataset.page;
+
+    bukaHalaman(halaman);
+
+    document.querySelectorAll(".bottom-nav-item").forEach(item => {
+      item.classList.toggle("active", item === tombol);
+    });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  });
+});
+
+// Sinkronkan menu aktif.
+function sinkronkanNavigasi() {
+  const halamanAktif = document.querySelector(".page.active");
+  if (!halamanAktif) return;
+
+  document.querySelectorAll(".bottom-nav-item").forEach(item => {
+    item.classList.toggle(
+      "active",
+      item.dataset.page === halamanAktif.id
+    );
+  });
+}
+
+
+/* =====================================================
+   3. DARK MODE DAN LIGHT MODE
+===================================================== */
+
+const KEY_TEMA = "kwitansiku_tema_v1";
+
+function terapkanTema(tema) {
+  const gelap = tema === "dark";
+
+  document.body.classList.toggle("dark-mode", gelap);
+
+  $("themeIcon").textContent = gelap ? "☀" : "☾";
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+
+  if (metaTheme) {
+    metaTheme.content = gelap ? "#101827" : "#102544";
+  }
+
+  try {
+    localStorage.setItem(KEY_TEMA, gelap ? "dark" : "light");
+  } catch (error) {
+    console.warn("Tema tidak dapat disimpan:", error);
+  }
+}
+
+let temaTersimpan = "light";
+
+try {
+  temaTersimpan = localStorage.getItem(KEY_TEMA) || "light";
+} catch (error) {
+  console.warn("Tema menggunakan mode terang.");
+}
+
+terapkanTema(temaTersimpan);
+
+$("btnTheme").addEventListener("click", () => {
+  const temaBaru = document.body.classList.contains("dark-mode")
+    ? "light"
+    : "dark";
+
+  terapkanTema(temaBaru);
+});
+
+
+/* =====================================================
+   4. PREVIEW KWITANSI SEBELUM CETAK
+===================================================== */
+
+// Simpan fungsi printer asli.
+const printerPrintHtmlAsli = Printer.printHtml.bind(Printer);
+
+let dokumenCetakAktif = null;
+let ukuranZoom = 0.75;
+
+const previewModal = $("previewModal");
+const previewContent = $("previewContent");
+const previewScale = $("previewScale");
+const previewViewport = $("previewViewport");
+
+function perbaruiZoom() {
+  previewScale.style.transform = `scale(${ukuranZoom})`;
+
+  // Lebar ruang mengikuti skala agar dokumen tetap terpusat.
+  previewScale.style.width = `${794 * ukuranZoom}px`;
+  previewScale.style.height = `${1123 * ukuranZoom}px`;
+
+  $("zoomValue").textContent =
+    Math.round(ukuranZoom * 100) + "%";
+}
+
+function aturZoomFit() {
+  const lebar = previewViewport.clientWidth - 24;
+
+  ukuranZoom = Math.min(
+    1,
+    Math.max(0.35, lebar / 794)
+  );
+
+  perbaruiZoom();
+  previewViewport.scrollTop = 0;
+  previewViewport.scrollLeft = 0;
+}
+
+function tampilkanPreview(options) {
+  dokumenCetakAktif = options;
+
+  const parser = new DOMParser();
+  const dokumen = parser.parseFromString(
+    options.html,
+    "text/html"
+  );
+
+  const gaya = dokumen.querySelector("style");
+  const isi = dokumen.body.innerHTML;
+
+  previewContent.innerHTML = "";
+
+  if (gaya) {
+    const styleBaru = document.createElement("style");
+    styleBaru.textContent = gaya.textContent;
+    previewContent.appendChild(styleBaru);
+  }
+
+  const areaDokumen = document.createElement("div");
+  areaDokumen.innerHTML = isi;
+
+  previewContent.appendChild(areaDokumen);
+
+  $("previewNomor").textContent = options.name || "Dokumen kwitansi";
+
+  previewModal.hidden = false;
+
+  requestAnimationFrame(() => {
+    aturZoomFit();
+  });
+}
+
+// Alihkan pemanggilan printer lama ke layar preview.
+Printer.printHtml = async function(options) {
+  tampilkanPreview(options);
+  return;
+};
+
+
+/* =====================================================
+   5. TOMBOL ZOOM
+===================================================== */
+
+$("btnZoomIn").addEventListener("click", () => {
+  ukuranZoom = Math.min(1.5, ukuranZoom + 0.1);
+  perbaruiZoom();
+});
+
+$("btnZoomOut").addEventListener("click", () => {
+  ukuranZoom = Math.max(0.35, ukuranZoom - 0.1);
+  perbaruiZoom();
+});
+
+$("btnFitPreview").addEventListener("click", aturZoomFit);
+
+window.addEventListener("resize", () => {
+  if (!previewModal.hidden) {
+    aturZoomFit();
+  }
+});
+
+
+/* =====================================================
+   6. TUTUP PREVIEW
+===================================================== */
+
+$("btnTutupPreview").addEventListener("click", () => {
+  previewModal.hidden = true;
+  dokumenCetakAktif = null;
+});
+
+
+/* =====================================================
+   7. CETAK / SIMPAN PDF DARI PREVIEW
+===================================================== */
+
+$("btnCetakPreview").addEventListener("click", async () => {
+  if (!dokumenCetakAktif) {
+    alert("Dokumen preview tidak ditemukan.");
+    return;
+  }
+
+  const tombol = $("btnCetakPreview");
+  tombol.disabled = true;
+  tombol.textContent = "Membuka printer...";
+
+  try {
+    await printerPrintHtmlAsli(dokumenCetakAktif);
+  } catch (error) {
+    console.error("Printer gagal:", error);
+    alert("Gagal membuka menu cetak Android.");
+  } finally {
+    tombol.disabled = false;
+    tombol.textContent = "Cetak PDF";
+  }
+});
+
+
+/* =====================================================
+   8. SINKRONISASI NAVIGASI SAAT HALAMAN DIBUKA
+===================================================== */
+
+const bukaHalamanAsli = bukaHalaman;
+
+bukaHalaman = function(nama) {
+  bukaHalamanAsli(nama);
+  sinkronkanNavigasi();
+};
+
+
+/* =====================================================
+   SELESAI - KWITANSIKU MOBILE FINAL
+===================================================== */
+
