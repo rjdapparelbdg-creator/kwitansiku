@@ -1,3 +1,4 @@
+
 {
   "name": "kwitansiku-android",
   "version": "1.0.0",
@@ -6,11 +7,10 @@
   "scripts": {
     "android:sync": "cap sync android"
   },
- "dependencies": {
-  "@capacitor/android": "^7.4.3",
-  "@capacitor/core": "^7.4.3",
-  "@capgo/capacitor-printer": "7.0.14"
-},
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "@capgo/capacitor-printer": "7.0.14"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3"
