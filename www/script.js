@@ -1404,16 +1404,19 @@ const previewContent = $("previewContent");
 const previewScale = $("previewScale");
 const previewViewport = $("previewViewport");
 
-function perbaruiZoom() {
-  previewScale.style.transform = `scale(${ukuranZoom})`;
 
-  // Lebar ruang mengikuti skala agar dokumen tetap terpusat.
+function perbaruiZoom() {
+  previewScale.style.transform = "none";
   previewScale.style.width = `${794 * ukuranZoom}px`;
   previewScale.style.height = `${1123 * ukuranZoom}px`;
+
+  previewContent.style.transform = `scale(${ukuranZoom})`;
+  previewContent.style.transformOrigin = "top left";
 
   $("zoomValue").textContent =
     Math.round(ukuranZoom * 100) + "%";
 }
+
 
 function aturZoomFit() {
   const lebar = previewViewport.clientWidth - 24;
