@@ -301,14 +301,14 @@ if ($("btnTheme")) {
 ===================================================== */
 
 /* =====================================================
-   KWITANSIKU - SCRIPT FINAL
+   KWITANSIKU - SCRIPT
    BAGIAN 2/3
-   KONSUMEN, KWITANSI, EDIT, RIWAYAT, DASHBOARD
+   KONSUMEN, SIMPAN, EDIT, RIWAYAT, HAPUS, DASHBOARD
 ===================================================== */
 
 /* =====================================================
-   7. DATA KONSUMEN
-   KONSUMEN DIBENTUK DARI KWITANSI TERSIMPAN
+   10. DAFTAR KONSUMEN
+   Data konsumen otomatis berasal dari kwitansi tersimpan
 ===================================================== */
 
 function daftarKonsumen() {
@@ -318,79 +318,71 @@ function daftarKonsumen() {
     const nama = String(k.nama || "").trim();
     if (!nama) return;
 
-    const hp = String(k.hp || "").trim();
-    const kunci = (hp || nama).toLowerCase();
+    const kunci = nama.toLowerCase();
 
-    const lama = hasil.get(kunci);
-
-    if (!lama || String(k.dibuat || "") > String(lama.dibuat || "")) {
+    if (!hasil.has(kunci)) {
       hasil.set(kunci, {
         nama,
-        hp,
+        hp: k.hp || "",
         alamat: k.alamat || "",
-        dibuat: k.dibuat || "",
-        jumlah: (lama?.jumlah || 0) + 1
+        jumlah: 0,
+        total: 0
       });
-    } else {
-      lama.jumlah++;
     }
+
+    const konsumen = hasil.get(kunci);
+    konsumen.jumlah++;
+    konsumen.total += Number(k.nominal) || 0;
+
+    if (k.hp) konsumen.hp = k.hp;
+    if (k.alamat) konsumen.alamat = k.alamat;
   });
 
-  return Array.from(hasil.values()).sort((a, b) =>
-    a.nama.localeCompare(b.nama, "id")
-  );
+  return Array.from(hasil.values())
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 }
 
 function isiPilihanKonsumen() {
-  const pilih = $("pilihKonsumen");
-  if (!pilih) return;
+  const select = $("pilihKonsumen");
+  if (!select) return;
 
-  const konsumen = daftarKonsumen();
+  const pilihanLama = select.value;
 
-  pilih.innerHTML =
-    '<option value="">Pilih konsumen tersimpan (opsional)</option>' +
-    konsumen.map(k => `
-      <option value="${aman(k.nama)}" data-hp="${aman(k.hp)}"
-        data-alamat="${aman(k.alamat)}">
-        ${aman(k.nama)}
-      </option>
-    `).join("");
-}
+  select.innerHTML = `
+    <option value="">Pilih konsumen tersimpan</option>
+    ${daftarKonsumen().map(k => `
+      <option value="${aman(k.nama)}">${aman(k.nama)}</option>
+    `).join("")}
+  `;
 
-if ($("pilihKonsumen")) {
-  $("pilihKonsumen").addEventListener("change", event => {
-    const opsi = event.target.selectedOptions[0];
-    if (!opsi || !opsi.value) return;
-
-    $("nama").value = opsi.value;
-    $("hp").value = opsi.dataset.hp || "";
-    $("alamat").value = opsi.dataset.alamat || "";
-  });
+  if (pilihanLama) select.value = pilihanLama;
 }
 
 function tampilkanKonsumen() {
   const tabel = $("tabelKonsumen");
   if (!tabel) return;
 
-  const kata = ($("cariKonsumen")?.value || "").toLowerCase();
+  const kata = String($("cariKonsumen")?.value || "")
+    .trim().toLowerCase();
 
-  const hasil = daftarKonsumen().filter(k =>
-    [k.nama, k.hp, k.alamat].join(" ").toLowerCase().includes(kata)
+  const data = daftarKonsumen().filter(k =>
+    k.nama.toLowerCase().includes(kata) ||
+    k.hp.toLowerCase().includes(kata) ||
+    k.alamat.toLowerCase().includes(kata)
   );
 
-  if (!hasil.length) {
+  if (!data.length) {
     tabel.innerHTML = `
       <tr>
-        <td colspan="4" class="empty-state">
-          Belum ada data konsumen.
-        </td>
+        <td colspan="5">Belum ada data konsumen.</td>
       </tr>
     `;
     return;
   }
 
-  tabel.innerHTML = hasil.map(k => `
+  tabel.innerHTML = data.map((k, i) => `
     <tr>
+      <td>${i + 1}</td>
       <td>${aman(k.nama)}</td>
       <td>${aman(k.hp || "-")}</td>
       <td>${aman(k.alamat || "-")}</td>
@@ -399,104 +391,124 @@ function tampilkanKonsumen() {
   `).join("");
 }
 
+if ($("cariKonsumen")) {
+  $("cariKonsumen").addEventListener("input", tampilkanKonsumen);
+}
+
+if ($("pilihKonsumen")) {
+  $("pilihKonsumen").addEventListener("change", () => {
+    const nama = $("pilihKonsumen").value;
+    const konsumen = daftarKonsumen().find(
+      k => k.nama.toLowerCase() === nama.toLowerCase()
+    );
+
+    if (!konsumen) return;
+
+    if ($("nama")) $("nama").value = konsumen.nama;
+    if ($("hp")) $("hp").value = konsumen.hp;
+    if ($("alamat")) $("alamat").value = konsumen.alamat;
+  });
+}
+
 /* =====================================================
-   8. SIMPAN KWITANSI
+   11. SIMPAN KWITANSI
+   Bisa digunakan untuk kwitansi baru maupun edit
 ===================================================== */
 
 function simpanKwitansi(diam = false) {
-  const namaPerusahaan = String(pengaturan.nama || "").trim();
-  const nama = $("nama")?.value.trim() || "";
-  const hp = $("hp")?.value.trim() || "";
-  const alamat = $("alamat")?.value.trim() || "";
+  const nama = String($("nama")?.value || "").trim();
   const nominal = Number($("nominal")?.value || 0);
-  const metode = $("metode")?.value || "";
-  const keterangan = $("keterangan")?.value.trim() || "";
-
-  if (!namaPerusahaan) {
-    alert("Isi nama perusahaan terlebih dahulu di Pengaturan.");
-    bukaHalaman("pengaturan");
-    return null;
-  }
+  const keterangan = String($("keterangan")?.value || "").trim();
 
   if (!nama) {
-    alert("Nama konsumen wajib diisi.");
-    $("nama")?.focus();
+    if (!diam) alert("Nama konsumen wajib diisi.");
     return null;
   }
 
   if (!nominal || nominal <= 0) {
-    alert("Nominal pembayaran harus lebih dari nol.");
-    $("nominal")?.focus();
+    if (!diam) alert("Nominal kwitansi harus lebih dari nol.");
     return null;
   }
 
   if (!keterangan) {
-    alert("Keterangan pembayaran wajib diisi.");
-    $("keterangan")?.focus();
+    if (!diam) alert("Keterangan pembayaran wajib diisi.");
+    return null;
+  }
+
+  if (!String(pengaturan.nama || "").trim()) {
+    if (!diam) {
+      alert("Isi nama perusahaan terlebih dahulu pada Pengaturan.");
+    }
     return null;
   }
 
   const sekarang = new Date().toISOString();
-  const lama = kwitansiAktifId
-    ? daftarKwitansi.find(k => k.id === kwitansiAktifId)
-    : null;
+
+  const id = kwitansiAktifId || (
+    window.crypto?.randomUUID
+      ? window.crypto.randomUUID()
+      : "kw-" + Date.now() + "-" + Math.random().toString(16).slice(2)
+  );
+
+  const dataLama = daftarKwitansi.find(k => k.id === id);
 
   const data = {
-    id: lama?.id || (
-      "KW-" + Date.now() + "-" +
-      Math.random().toString(36).slice(2, 7)
-    ),
-    nomor: lama?.nomor || nomorBaru(),
-    tanggal: lama?.tanggal || tanggalHariIni(),
+    id,
+    nomor: dataLama?.nomor || $("nomor")?.value || nomorBaru(),
+    tanggal: $("tanggal")?.value || tanggalHariIni(),
     tempat: pengaturan.tempat || "",
     penerima: pengaturan.penerima || "",
     nama,
-    hp,
-    alamat,
+    hp: String($("hp")?.value || "").trim(),
+    alamat: String($("alamat")?.value || "").trim(),
     nominal,
-    metode,
+    metode: $("metode")?.value || "",
     keterangan,
-    perusahaan: namaPerusahaan,
-    dibuat: lama?.dibuat || sekarang,
+    perusahaan: pengaturan.nama || "",
+    dibuat: dataLama?.dibuat || sekarang,
     diperbarui: sekarang
   };
 
-  if (lama) {
-    const index = daftarKwitansi.findIndex(k => k.id === lama.id);
-    daftarKwitansi[index] = data;
+  if (dataLama) {
+    daftarKwitansi = daftarKwitansi.map(k =>
+      k.id === id ? data : k
+    );
   } else {
     daftarKwitansi.unshift(data);
-    kwitansiAktifId = data.id;
   }
 
-  if (!simpanData()) return null;
+  simpanData();
 
-  perbaruiDashboard();
+  kwitansiAktifId = id;
+
+  if ($("nomor")) $("nomor").value = data.nomor;
+
   tampilkanRiwayat();
   tampilkanKonsumen();
   isiPilihanKonsumen();
-
-  if ($("nomor")) {
-    $("nomor").value = data.nomor;
-  }
+  isiPilihanEdit();
+  perbaruiDashboard();
 
   if ($("statusForm")) {
-    $("statusForm").textContent = lama
+    $("statusForm").textContent = dataLama
       ? "Perubahan kwitansi berhasil disimpan."
       : "Kwitansi berhasil disimpan.";
   }
 
   if (!diam) {
-    alert(lama
-      ? "Kwitansi berhasil diperbarui."
-      : "Kwitansi berhasil disimpan.");
+    alert(dataLama
+      ? "Perubahan kwitansi berhasil disimpan."
+      : "Kwitansi berhasil disimpan."
+    );
   }
 
   return data;
 }
 
 /* =====================================================
-   9. FORM KWITANSI
+   12. SUBMIT FORM KWITANSI
+   PENTING:
+   Penyimpanan utama hanya melalui submit form.
 ===================================================== */
 
 if ($("receiptForm")) {
@@ -506,7 +518,13 @@ if ($("receiptForm")) {
   });
 }
 
-if ($("btnSimpan")) {
+/*
+   Jika tombol Simpan BUKAN submit, baru pasang click handler.
+   Kalau type="submit", jangan pasang handler click lagi.
+   Ini mencegah kwitansi tersimpan dua kali.
+*/
+
+if ($("btnSimpan") && $("btnSimpan").type !== "submit") {
   $("btnSimpan").addEventListener("click", event => {
     event.preventDefault();
     simpanKwitansi(false);
@@ -514,80 +532,131 @@ if ($("btnSimpan")) {
 }
 
 /* =====================================================
-   10. RESET FORM
+   13. RESET FORM KWITANSI
 ===================================================== */
 
 function resetFormKwitansi() {
-  $("receiptForm")?.reset();
-
   kwitansiAktifId = null;
+
+  if ($("receiptForm")) {
+    $("receiptForm").reset();
+  }
 
   if ($("nomor")) {
     $("nomor").value = nomorBaru();
   }
 
-  if ($("statusForm")) {
-    $("statusForm").textContent = "Siap membuat kwitansi baru.";
+  if ($("tanggal")) {
+    $("tanggal").value = tanggalHariIni();
   }
 
-  if ($("btnEdit")) $("btnEdit").hidden = true;
-  if ($("btnSimpan")) $("btnSimpan").hidden = false;
+  if ($("statusForm")) {
+    $("statusForm").textContent = "";
+  }
+
+  if ($("btnSimpan")) {
+    $("btnSimpan").textContent = "Simpan Kwitansi";
+  }
+
+  if ($("btnEdit")) {
+    $("btnEdit").textContent = "Simpan Perubahan";
+  }
+
+  if ($("pilihKonsumen")) {
+    $("pilihKonsumen").value = "";
+  }
 }
 
-document.querySelectorAll("[data-reset-form]").forEach(tombol => {
-  tombol.addEventListener("click", resetFormKwitansi);
-});
+const tombolReset = document.querySelector("[data-reset-form]");
 
-if ($("receiptForm")) {
-  $("receiptForm").addEventListener("reset", () => {
-    setTimeout(() => {
-      kwitansiAktifId = null;
-      if ($("nomor")) $("nomor").value = nomorBaru();
-    }, 0);
-  });
+if (tombolReset) {
+  tombolReset.addEventListener("click", resetFormKwitansi);
 }
 
 /* =====================================================
-   11. EDIT KWITANSI
+   14. EDIT KWITANSI
 ===================================================== */
 
 function editKwitansi(id) {
   const k = daftarKwitansi.find(item => item.id === id);
   if (!k) {
-    alert("Kwitansi tidak ditemukan.");
+    alert("Data kwitansi tidak ditemukan.");
     return;
   }
 
   kwitansiAktifId = k.id;
 
-  $("nomor").value = k.nomor || "";
-  $("nama").value = k.nama || "";
-  $("hp").value = k.hp || "";
-  $("alamat").value = k.alamat || "";
-  $("nominal").value = k.nominal || "";
-  $("metode").value = k.metode || "";
-  $("keterangan").value = k.keterangan || "";
+  if ($("nomor")) $("nomor").value = k.nomor || "";
+  if ($("tanggal")) $("tanggal").value = k.tanggal || "";
+  if ($("nama")) $("nama").value = k.nama || "";
+  if ($("hp")) $("hp").value = k.hp || "";
+  if ($("alamat")) $("alamat").value = k.alamat || "";
+  if ($("nominal")) $("nominal").value = k.nominal || "";
+  if ($("metode")) $("metode").value = k.metode || "";
+  if ($("keterangan")) $("keterangan").value = k.keterangan || "";
 
-  if ($("statusForm")) {
-    $("statusForm").textContent = "Sedang mengedit " + k.nomor;
+  if ($("pilihKonsumen")) {
+    $("pilihKonsumen").value = "";
   }
 
-  if ($("btnEdit")) $("btnEdit").hidden = false;
-  if ($("btnSimpan")) $("btnSimpan").hidden = true;
+  if ($("statusForm")) {
+    $("statusForm").textContent =
+      "Mode edit: " + k.nomor;
+  }
+
+  if ($("btnSimpan")) {
+    $("btnSimpan").textContent = "Simpan Perubahan";
+  }
 
   bukaHalaman("buat");
+
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
+}
+
+if ($("btnEdit")) {
+  $("btnEdit").addEventListener("click", event => {
+    event.preventDefault();
+
+    if (!kwitansiAktifId) {
+      alert("Pilih kwitansi yang ingin diedit terlebih dahulu.");
+      return;
+    }
+
+    simpanKwitansi(false);
+  });
 }
 
 /* =====================================================
-   12. MUAT KWITANSI UNTUK DIEDIT
+   15. PILIH KWITANSI UNTUK DIEDIT
 ===================================================== */
+
+function isiPilihanEdit() {
+  const select = $("pilihEdit");
+  if (!select) return;
+
+  const pilihanLama = select.value;
+
+  select.innerHTML = `
+    <option value="">Pilih nomor kwitansi</option>
+    ${daftarKwitansi.map(k => `
+      <option value="${aman(k.id)}">
+        ${aman(k.nomor)} - ${aman(k.nama)}
+      </option>
+    `).join("")}
+  `;
+
+  if (pilihanLama) select.value = pilihanLama;
+}
 
 if ($("btnMuatEdit")) {
   $("btnMuatEdit").addEventListener("click", () => {
     const id = $("pilihEdit")?.value;
 
     if (!id) {
-      alert("Pilih kwitansi yang ingin diedit.");
+      alert("Pilih kwitansi terlebih dahulu.");
       return;
     }
 
@@ -595,53 +664,38 @@ if ($("btnMuatEdit")) {
   });
 }
 
-function isiPilihanEdit() {
-  const pilih = $("pilihEdit");
-  if (!pilih) return;
-
-  pilih.innerHTML =
-    '<option value="">Pilih nomor kwitansi</option>' +
-    daftarKwitansi.map(k => `
-      <option value="${aman(k.id)}">
-        ${aman(k.nomor)} - ${aman(k.nama)}
-      </option>
-    `).join("");
-}
-
 /* =====================================================
-   13. RIWAYAT KWITANSI
+   16. RIWAYAT KWITANSI
 ===================================================== */
 
 function tampilkanRiwayat() {
   const tabel = $("tabelKwitansi");
   if (!tabel) return;
 
-  const kata = ($("cariKwitansi")?.value || "").toLowerCase();
+  const kata = String($("cariKwitansi")?.value || "")
+    .trim().toLowerCase();
 
-  const hasil = daftarKwitansi.filter(k =>
-    [
-      k.nomor,
-      k.nama,
-      k.hp,
-      k.keterangan,
-      k.perusahaan
-    ].join(" ").toLowerCase().includes(kata)
-  );
+  const data = [...daftarKwitansi]
+    .filter(k =>
+      String(k.nomor || "").toLowerCase().includes(kata) ||
+      String(k.nama || "").toLowerCase().includes(kata) ||
+      String(k.keterangan || "").toLowerCase().includes(kata)
+    )
+    .sort((a, b) =>
+      String(b.dibuat || b.tanggal || "")
+        .localeCompare(String(a.dibuat || a.tanggal || ""))
+    );
 
-  isiPilihanEdit();
-
-  if (!hasil.length) {
+  if (!data.length) {
     tabel.innerHTML = `
       <tr>
-        <td colspan="6" class="empty-state">
-          Belum ada riwayat kwitansi.
-        </td>
+        <td colspan="5">Belum ada riwayat kwitansi.</td>
       </tr>
     `;
     return;
   }
 
-  tabel.innerHTML = hasil.map(k => `
+  tabel.innerHTML = data.map(k => `
     <tr>
       <td>${aman(k.nomor)}</td>
       <td>${aman(tanggalIndonesia(k.tanggal))}</td>
@@ -653,10 +707,12 @@ function tampilkanRiwayat() {
             onclick="cetakKwitansi('${aman(k.id)}')">
             Cetak
           </button>
+
           <button type="button"
             onclick="editKwitansi('${aman(k.id)}')">
             Edit
           </button>
+
           <button type="button"
             onclick="hapusKwitansi('${aman(k.id)}')">
             Hapus
@@ -671,45 +727,44 @@ if ($("cariKwitansi")) {
   $("cariKwitansi").addEventListener("input", tampilkanRiwayat);
 }
 
-if ($("cariKonsumen")) {
-  $("cariKonsumen").addEventListener("input", tampilkanKonsumen);
-}
-
 /* =====================================================
-   14. HAPUS KWITANSI
+   17. HAPUS KWITANSI
 ===================================================== */
 
 function hapusKwitansi(id) {
   const k = daftarKwitansi.find(item => item.id === id);
-  if (!k) return;
 
-  if (!confirm(`Hapus kwitansi ${k.nomor} atas nama ${k.nama}?`)) {
+  if (!k) {
+    alert("Kwitansi tidak ditemukan.");
     return;
   }
 
+  if (!confirm(`Hapus kwitansi ${k.nomor}?`)) return;
+
   daftarKwitansi = daftarKwitansi.filter(item => item.id !== id);
 
-  if (!simpanData()) return;
+  simpanData();
 
   if (kwitansiAktifId === id) {
     resetFormKwitansi();
   }
 
-  perbaruiDashboard();
   tampilkanRiwayat();
   tampilkanKonsumen();
   isiPilihanKonsumen();
+  isiPilihanEdit();
+  perbaruiDashboard();
 }
 
 /* =====================================================
-   15. DASHBOARD
+   18. DASHBOARD
 ===================================================== */
 
 function perbaruiDashboard() {
   const totalKwitansi = daftarKwitansi.length;
 
   const totalNominal = daftarKwitansi.reduce(
-    (jumlah, k) => jumlah + (Number(k.nominal) || 0),
+    (total, k) => total + (Number(k.nominal) || 0),
     0
   );
 
