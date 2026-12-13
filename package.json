@@ -6,9 +6,11 @@
   "scripts": {
     "android:sync": "cap sync android"
   },
-  "dependencies": {
-    "@capacitor/android": "^7.4.3",
-    "@capacitor/core": "^7.4.3"
+ "dependencies": {
+  "@capacitor/android": "^7.4.3",
+  "@capacitor/core": "^7.4.3",
+  "@capgo/capacitor-printer": "7.0.14"
+},
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3"
