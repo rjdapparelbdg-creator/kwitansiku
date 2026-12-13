@@ -5,8 +5,8 @@
   "private": true,
   "description": "KWITANSIKU offline Android application",
   "scripts": {
-    "build": "esbuild www/script.js --bundle --platform=browser --format=iife --outfile=www/script.bundle.js",
-    "android:sync": "npm run build && cap sync android"
+    "build": "esbuild www/script.js --bundle --platform=browser --format=iife --target=es2020 --outfile=www/script.bundle.js",
+    "android:sync": "cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
