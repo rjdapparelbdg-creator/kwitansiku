@@ -3,40 +3,68 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#102544">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+
   <title>KWITANSIKU</title>
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+  <!-- NAVIGASI -->
   <aside class="sidebar">
     <div class="brand">
       <div class="brand-mark">K</div>
-      <div>KWITANSIKU<small>Creator By: Heldi</small></div>
+      <div>
+        KWITANSIKU
+        <small>Creator By: Heldi</small>
+      </div>
     </div>
 
     <div class="nav-caption">MENU UTAMA</div>
+
     <nav>
-      <button class="nav active" data-page="dashboard"><span>▦</span> Dashboard</button>
-      <button class="nav" data-page="buat"><span>＋</span> Buat Kwitansi</button>
-      <button class="nav" data-page="konsumen"><span>♙</span> Data Konsumen</button>
-      <button class="nav" data-page="riwayat"><span>▤</span> Riwayat Kwitansi</button>
-      <button class="nav" data-page="pengaturan"><span>⚙</span> Pengaturan</button>
+      <button class="nav active" data-page="dashboard">
+        <span>▦</span> Dashboard
+      </button>
+
+      <button class="nav" data-page="buat">
+        <span>＋</span> Buat Kwitansi
+      </button>
+
+      <button class="nav" data-page="konsumen">
+        <span>♙</span> Data Konsumen
+      </button>
+
+      <button class="nav" data-page="riwayat">
+        <span>▤</span> Riwayat Kwitansi
+      </button>
+
+      <button class="nav" data-page="pengaturan">
+        <span>⚙</span> Pengaturan
+      </button>
     </nav>
 
     <div class="sidebar-bottom">
-      <div class="sidebar-version">KWITANSIKU <span>OFFLINE</span></div>
+      <div class="sidebar-version">
+        KWITANSIKU <span>OFFLINE</span>
+      </div>
       <small>Pengelolaan kwitansi lebih mudah.</small>
     </div>
   </aside>
 
+  <!-- KONTEN UTAMA -->
   <main class="main">
+
     <header class="topbar">
       <div>
         <div class="eyebrow">RECEIPT MANAGEMENT SYSTEM</div>
         <h1 id="pageTitle">Dashboard</h1>
       </div>
+
       <div class="topbar-right">
         <span class="status-dot"></span>
         <span>Data tersimpan di perangkat</span>
@@ -45,13 +73,18 @@
 
     <!-- DASHBOARD -->
     <section id="dashboard" class="page active">
+
       <div class="welcome-banner">
         <div>
           <div class="welcome-label">SELAMAT DATANG</div>
           <h2>Kelola kwitansi dengan lebih praktis.</h2>
           <p>Buat, simpan, cari, dan cetak kwitansi dalam satu aplikasi.</p>
-          <button class="primary" data-goto="buat">＋ Buat Kwitansi Baru</button>
+
+          <button class="primary" data-goto="buat">
+            ＋ Buat Kwitansi Baru
+          </button>
         </div>
+
         <div class="welcome-decoration">K</div>
       </div>
 
@@ -63,71 +96,99 @@
       </div>
 
       <div class="stats">
+
         <div class="stat">
           <div class="stat-icon blue">▤</div>
           <span>Total Kwitansi</span>
           <strong id="totalKwitansi">0</strong>
           <small>Dokumen tersimpan</small>
         </div>
+
         <div class="stat">
           <div class="stat-icon green">Rp</div>
           <span>Total Pemasukan</span>
           <strong id="totalNominal">Rp0</strong>
           <small>Akumulasi nominal kwitansi</small>
         </div>
+
         <div class="stat">
           <div class="stat-icon gold">♙</div>
           <span>Total Konsumen</span>
           <strong id="totalKonsumen">0</strong>
           <small>Konsumen terdaftar</small>
         </div>
+
       </div>
     </section>
 
     <!-- BUAT KWITANSI -->
     <section id="buat" class="page">
+
       <div class="panel">
+
         <div class="panel-heading">
           <div>
             <h2>Buat Kwitansi</h2>
             <p>Lengkapi informasi pembayaran di bawah ini.</p>
           </div>
+
           <span class="panel-tag">DOKUMEN BARU</span>
         </div>
 
         <form id="receiptForm">
+
           <div class="form-grid">
-            <label>Nomor Kwitansi
+
+            <label>
+              Nomor Kwitansi
               <input id="nomor" readonly>
             </label>
-            <label>Pilih Konsumen
+
+            <label>
+              Pilih Konsumen
               <select id="pilihKonsumen">
                 <option value="baru">＋ Konsumen Baru</option>
               </select>
             </label>
+
           </div>
 
-          <div class="form-section-title"><span>01</span> Data Konsumen</div>
+          <div class="form-section-title">
+            <span>01</span> Data Konsumen
+          </div>
 
           <div class="form-grid">
-            <label>Nama Konsumen *
+
+            <label>
+              Nama Konsumen *
               <input id="nama" required placeholder="Nama lengkap konsumen">
             </label>
-            <label>Nomor WhatsApp / HP
+
+            <label>
+              Nomor WhatsApp / HP
               <input id="hp" type="tel" placeholder="Contoh: 081234567890">
             </label>
-            <label class="full">Alamat Konsumen
+
+            <label class="full">
+              Alamat Konsumen
               <textarea id="alamat" rows="2" placeholder="Alamat konsumen"></textarea>
             </label>
+
           </div>
 
-          <div class="form-section-title"><span>02</span> Rincian Pembayaran</div>
+          <div class="form-section-title">
+            <span>02</span> Rincian Pembayaran
+          </div>
 
           <div class="form-grid">
-            <label>Jumlah Uang (Rp) *
+
+            <label>
+              Jumlah Uang (Rp) *
               <input id="nominal" type="number" min="1" step="1" required placeholder="Contoh: 150000">
             </label>
-            <label>Metode Pembayaran
+
+            <label>
+              Metode Pembayaran
               <select id="metode">
                 <option>Tunai</option>
                 <option>Transfer</option>
@@ -135,36 +196,63 @@
                 <option>Lainnya</option>
               </select>
             </label>
-            <label class="full">Keterangan / Untuk Pembayaran *
+
+            <label class="full">
+              Keterangan / Untuk Pembayaran *
               <textarea id="keterangan" rows="3" required placeholder="Contoh: Pembayaran pesanan jersey"></textarea>
             </label>
+
           </div>
 
           <input id="tanggal" type="hidden">
           <input id="penerima" type="hidden">
 
           <div class="button-row">
-            <button class="primary" type="submit" id="btnSimpan">Simpan Kwitansi</button>
-            <button class="secondary" type="button" id="btnEdit">Pilih / Edit Kwitansi</button>
-            <button class="print-button" type="button" id="btnCetak">Cetak / Simpan PDF</button>
-            <button class="secondary" type="reset">＋ Kwitansi Baru</button>
+
+            <button class="primary" type="submit" id="btnSimpan">
+              Simpan Kwitansi
+            </button>
+
+            <button class="secondary" type="button" id="btnEdit">
+              Pilih / Edit Kwitansi
+            </button>
+
+            <button class="print-button" type="button" id="btnCetak">
+              Cetak / Simpan PDF
+            </button>
+
+            <button class="secondary" type="reset">
+              ＋ Kwitansi Baru
+            </button>
+
           </div>
 
-          <p id="statusForm" class="muted form-status">Mode: membuat kwitansi baru.</p>
+          <p id="statusForm" class="muted form-status">
+            Mode: membuat kwitansi baru.
+          </p>
 
           <div id="pilihEditWrap" class="edit-picker" hidden>
-            <label>Pilih kwitansi yang akan diedit
+
+            <label>
+              Pilih kwitansi yang akan diedit
               <select id="pilihEdit"></select>
             </label>
-            <button class="small-btn" type="button" id="btnMuatEdit">Buka untuk Diedit</button>
+
+            <button class="small-btn" type="button" id="btnMuatEdit">
+              Buka untuk Diedit
+            </button>
+
           </div>
+
         </form>
       </div>
     </section>
 
     <!-- DATA KONSUMEN -->
     <section id="konsumen" class="page">
+
       <div class="panel">
+
         <div class="panel-heading">
           <div>
             <h2>Data Konsumen</h2>
@@ -172,9 +260,14 @@
           </div>
         </div>
 
-        <input id="cariKonsumen" class="search-input" placeholder="⌕ Cari nama, nomor HP, atau alamat...">
+        <input
+          id="cariKonsumen"
+          class="search-input"
+          placeholder="⌕ Cari nama, nomor HP, atau alamat..."
+        >
 
         <div class="table-wrap">
+
           <table>
             <thead>
               <tr>
@@ -184,15 +277,19 @@
                 <th>Transaksi Terakhir</th>
               </tr>
             </thead>
+
             <tbody id="tabelKonsumen"></tbody>
           </table>
+
         </div>
       </div>
     </section>
 
-    <!-- RIWAYAT -->
+    <!-- RIWAYAT KWITANSI -->
     <section id="riwayat" class="page">
+
       <div class="panel">
+
         <div class="panel-heading">
           <div>
             <h2>Riwayat Kwitansi</h2>
@@ -200,9 +297,14 @@
           </div>
         </div>
 
-        <input id="cariKwitansi" class="search-input" placeholder="⌕ Cari nomor kwitansi atau nama konsumen...">
+        <input
+          id="cariKwitansi"
+          class="search-input"
+          placeholder="⌕ Cari nomor kwitansi atau nama konsumen..."
+        >
 
         <div class="table-wrap">
+
           <table>
             <thead>
               <tr>
@@ -213,15 +315,19 @@
                 <th>Aksi</th>
               </tr>
             </thead>
+
             <tbody id="tabelKwitansi"></tbody>
           </table>
+
         </div>
       </div>
     </section>
 
     <!-- PENGATURAN -->
     <section id="pengaturan" class="page">
+
       <div class="panel">
+
         <div class="panel-heading">
           <div>
             <h2>Identitas Perusahaan</h2>
@@ -230,74 +336,99 @@
         </div>
 
         <form id="companyForm">
+
           <div class="form-grid">
-            <label class="full">Nama Perusahaan *
+
+            <label class="full">
+              Nama Perusahaan *
               <input id="perusahaan" required placeholder="Nama perusahaan">
             </label>
 
-            <label class="full">Alamat Perusahaan
+            <label class="full">
+              Alamat Perusahaan
               <textarea id="alamatPerusahaan" rows="2"></textarea>
             </label>
 
-            <label>Nomor Telepon
+            <label>
+              Nomor Telepon
               <input id="teleponPerusahaan">
             </label>
 
-            <label>Tempat Penerbitan Kwitansi
+            <label>
+              Tempat Penerbitan Kwitansi
               <input id="tempatPerusahaan" placeholder="Contoh: Bandung">
             </label>
 
-            <label class="full">Nama Default Penerima / Penandatangan
+            <label class="full">
+              Nama Default Penerima / Penandatangan
               <input id="namaPenerima" placeholder="Nama yang tampil di bawah tanda tangan">
             </label>
 
-            <label class="full">Logo Perusahaan
+            <label class="full">
+              Logo Perusahaan
               <input id="logoInput" type="file" accept="image/*">
             </label>
+
           </div>
 
           <img id="logoPreview" class="logo-preview" alt="Preview logo">
 
-          <!-- PENGATURAN UKURAN LOGO -->
-          <div class="form-section-title"><span>03</span> Pengaturan Logo</div>
+          <div class="form-section-title">
+            <span>03</span> Pengaturan Logo
+          </div>
 
           <div class="form-grid">
+
             <label class="full">
               Ukuran Logo pada Kwitansi
+
               <div class="range-control">
                 <input id="logoUkuran" type="range" min="60" max="180" step="5" value="100">
                 <strong id="logoUkuranValue">100 px</strong>
               </div>
-              <small class="field-note">Geser untuk memperbesar atau memperkecil logo pada hasil cetak.</small>
+
+              <small class="field-note">
+                Geser untuk memperbesar atau memperkecil logo pada hasil cetak.
+              </small>
             </label>
+
           </div>
 
-          <!-- PENGATURAN WARNA -->
-          <div class="form-section-title"><span>04</span> Pengaturan Warna Kwitansi</div>
+          <div class="form-section-title">
+            <span>04</span> Pengaturan Warna Kwitansi
+          </div>
 
           <div class="form-grid color-settings">
-            <label>Warna Judul
+
+            <label>
+              Warna Judul
               <input id="warnaJudul" type="color" value="#102544">
               <small class="field-note">Warna judul dan identitas utama.</small>
             </label>
 
-            <label>Warna Tulisan Isi
+            <label>
+              Warna Tulisan Isi
               <input id="warnaIsi" type="color" value="#334155">
               <small class="field-note">Warna tulisan informasi pembayaran.</small>
             </label>
 
-            <label>Warna Nominal Uang
+            <label>
+              Warna Nominal Uang
               <input id="warnaNominal" type="color" value="#102544">
               <small class="field-note">Warna angka jumlah pembayaran.</small>
             </label>
+
           </div>
 
-          <!-- WATERMARK -->
-          <div class="form-section-title"><span>05</span> Pengaturan Watermark Lunas</div>
+          <div class="form-section-title">
+            <span>05</span> Pengaturan Watermark Lunas
+          </div>
 
           <div class="watermark-settings">
+
             <label class="toggle-line">
               <input id="watermarkAktif" type="checkbox" checked>
+
               <span class="toggle-copy">
                 <strong>Tampilkan watermark pada kwitansi</strong>
                 <small>Watermark muncul saat cetak atau simpan PDF.</small>
@@ -305,29 +436,43 @@
             </label>
 
             <div class="form-grid watermark-fields">
-              <label>Teks Watermark
+
+              <label>
+                Teks Watermark
                 <input id="watermarkTeks" value="LUNAS" maxlength="30" placeholder="Contoh: LUNAS">
               </label>
 
-              <label>Ukuran Tulisan
+              <label>
+                Ukuran Tulisan
                 <input id="watermarkUkuran" type="number" min="20" max="150" value="64">
               </label>
 
-              <label>Warna Watermark
+              <label>
+                Warna Watermark
                 <input id="watermarkWarna" type="color" value="#16803c">
               </label>
+
             </div>
           </div>
 
           <div class="button-row">
-            <button class="primary" type="submit">Simpan Pengaturan</button>
-            <button class="secondary" type="button" id="hapusLogo">Hapus Logo</button>
+
+            <button class="primary" type="submit">
+              Simpan Pengaturan
+            </button>
+
+            <button class="secondary" type="button" id="hapusLogo">
+              Hapus Logo
+            </button>
+
           </div>
+
         </form>
       </div>
 
       <!-- TANDA TANGAN DIGITAL -->
       <div class="panel">
+
         <div class="panel-heading">
           <div>
             <h2>Tanda Tangan Digital</h2>
@@ -336,25 +481,44 @@
         </div>
 
         <label>Area Tanda Tangan</label>
+
         <canvas id="signatureCanvas" width="900" height="260"></canvas>
 
         <div class="button-row">
-          <button class="primary" type="button" id="simpanTandaTangan">Simpan Tanda Tangan</button>
-          <button class="secondary" type="button" id="hapusCoretan">Bersihkan Area</button>
-          <button class="secondary" type="button" id="hapusTandaTanganTersimpan">Hapus Tanda Tangan Tersimpan</button>
+
+          <button class="primary" type="button" id="simpanTandaTangan">
+            Simpan Tanda Tangan
+          </button>
+
+          <button class="secondary" type="button" id="hapusCoretan">
+            Bersihkan Area
+          </button>
+
+          <button class="secondary" type="button" id="hapusTandaTanganTersimpan">
+            Hapus Tanda Tangan Tersimpan
+          </button>
+
         </div>
 
-        <img id="signaturePreview" class="signature-preview" alt="Tanda tangan tersimpan">
+        <img
+          id="signaturePreview"
+          class="signature-preview"
+          alt="Tanda tangan tersimpan"
+        >
+
       </div>
     </section>
 
     <footer class="app-footer">
       KWITANSIKU <span>•</span> Aplikasi pengelolaan kwitansi offline
     </footer>
+
   </main>
 
   <div id="printArea"></div>
 
-  <script src="script.js"></script>
+  <!-- FILE HASIL BUNDLING SCRIPT.JS -->
+  <script src="script.bundle.js"></script>
+
 </body>
 </html>
