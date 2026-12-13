@@ -1,10 +1,12 @@
 
-"use strict";
+import { Printer } from "@capgo/capacitor-printer";
 
 /* =====================================================
-   PENYIMPANAN DATA
-   KUNCI LAMA DIPERTAHANKAN AGAR DATA TIDAK HILANG
+   KWITANSIKU - SCRIPT ANDROID
+   Penyimpanan lama tetap dipertahankan
 ===================================================== */
+
+"use strict";
 
 const KEY_KWITANSI = "kwitansiku_data_v2";
 const KEY_PERUSAHAAN = "kwitansiku_perusahaan_v2";
@@ -13,8 +15,7 @@ const $ = id => document.getElementById(id);
 
 function bacaData(key, cadangan) {
   try {
-    const hasil = JSON.parse(localStorage.getItem(key));
-    return hasil ?? cadangan;
+    return JSON.parse(localStorage.getItem(key)) ?? cadangan;
   } catch (error) {
     console.error("Data tidak dapat dibaca:", error);
     return cadangan;
@@ -26,12 +27,15 @@ let pengaturan = bacaData(KEY_PERUSAHAAN, {});
 let logoPerusahaan = pengaturan.logo || "";
 let kwitansiAktifId = null;
 
+if (!Array.isArray(daftarKwitansi)) daftarKwitansi = [];
+if (!pengaturan || typeof pengaturan !== "object") pengaturan = {};
+
 function simpanData() {
   try {
     localStorage.setItem(KEY_KWITANSI, JSON.stringify(daftarKwitansi));
     return true;
   } catch (error) {
-    alert("Penyimpanan gagal. Ruang penyimpanan browser mungkin penuh.");
+    alert("Penyimpanan gagal. Ruang penyimpanan mungkin penuh.");
     console.error(error);
     return false;
   }
@@ -42,7 +46,7 @@ function simpanPengaturan() {
     localStorage.setItem(KEY_PERUSAHAAN, JSON.stringify(pengaturan));
     return true;
   } catch (error) {
-    alert("Pengaturan gagal disimpan. Coba gunakan logo dengan ukuran file lebih kecil.");
+    alert("Pengaturan gagal disimpan. Coba gunakan logo lebih kecil.");
     console.error(error);
     return false;
   }
@@ -81,10 +85,10 @@ function tanggalHariIni() {
 function tanggalIndonesia(tanggal) {
   if (!tanggal) return "-";
 
-  const tanggalValid = new Date(tanggal + "T00:00:00");
-  if (Number.isNaN(tanggalValid.getTime())) return "-";
+  const valid = new Date(tanggal + "T00:00:00");
+  if (Number.isNaN(valid.getTime())) return "-";
 
-  return tanggalValid.toLocaleDateString("id-ID", {
+  return valid.toLocaleDateString("id-ID", {
     day: "2-digit",
     month: "long",
     year: "numeric"
@@ -96,19 +100,25 @@ function terbilang(nilai) {
 
   const kata = [
     "", "satu", "dua", "tiga", "empat", "lima",
-    "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"
+    "enam", "tujuh", "delapan", "sembilan",
+    "sepuluh", "sebelas"
   ];
 
   function baca(x) {
     if (x < 12) return kata[x];
     if (x < 20) return baca(x - 10) + " belas";
-    if (x < 100) return baca(Math.floor(x / 10)) + " puluh " + baca(x % 10);
+    if (x < 100)
+      return baca(Math.floor(x / 10)) + " puluh " + baca(x % 10);
     if (x < 200) return "seratus " + baca(x - 100);
-    if (x < 1000) return baca(Math.floor(x / 100)) + " ratus " + baca(x % 100);
+    if (x < 1000)
+      return baca(Math.floor(x / 100)) + " ratus " + baca(x % 100);
     if (x < 2000) return "seribu " + baca(x - 1000);
-    if (x < 1000000) return baca(Math.floor(x / 1000)) + " ribu " + baca(x % 1000);
-    if (x < 1000000000) return baca(Math.floor(x / 1000000)) + " juta " + baca(x % 1000000);
-    if (x < 1000000000000) return baca(Math.floor(x / 1000000000)) + " miliar " + baca(x % 1000000000);
+    if (x < 1000000)
+      return baca(Math.floor(x / 1000)) + " ribu " + baca(x % 1000);
+    if (x < 1000000000)
+      return baca(Math.floor(x / 1000000)) + " juta " + baca(x % 1000000);
+    if (x < 1000000000000)
+      return baca(Math.floor(x / 1000000000)) + " miliar " + baca(x % 1000000000);
     return "angka terlalu besar";
   }
 
@@ -155,9 +165,9 @@ function bukaHalaman(nama) {
 
   halaman.classList.add("active");
 
-  document.querySelectorAll('.nav[data-page="' + nama + '"]').forEach(el => {
-    el.classList.add("active");
-  });
+  document.querySelectorAll('.nav[data-page="' + nama + '"]').forEach(el =>
+    el.classList.add("active")
+  );
 
   const judul = {
     dashboard: "Dashboard",
@@ -195,7 +205,7 @@ document.querySelectorAll("[data-goto]").forEach(tombol => {
 });
 
 /* =====================================================
-   DATA KONSUMEN OTOMATIS DARI KWITANSI
+   DATA KONSUMEN
 ===================================================== */
 
 function daftarKonsumen() {
@@ -242,7 +252,8 @@ function isiPilihanKonsumen() {
     pilihan.appendChild(option);
   });
 
-  if (sebelumnya !== "baru" && Number(sebelumnya) < konsumen.length) {
+  if (sebelumnya !== "baru" &&
+      Number(sebelumnya) < konsumen.length) {
     pilihan.value = sebelumnya;
   } else {
     pilihan.value = "baru";
@@ -268,7 +279,7 @@ $("pilihKonsumen").addEventListener("change", () => {
 });
 
 /* =====================================================
-   SIMPAN / PERBARUI KWITANSI
+   SIMPAN KWITANSI
 ===================================================== */
 
 function simpanKwitansi(diam = false) {
@@ -276,7 +287,7 @@ function simpanKwitansi(diam = false) {
   const nominal = Number($("nominal").value);
 
   if (!pengaturan.nama) {
-    alert("Silakan isi identitas perusahaan terlebih dahulu di menu Pengaturan.");
+    alert("Isi identitas perusahaan terlebih dahulu di Pengaturan.");
     bukaHalaman("pengaturan");
     $("perusahaan").focus();
     return null;
@@ -360,7 +371,7 @@ $("receiptForm").addEventListener("submit", event => {
 });
 
 /* =====================================================
-   TABEL DATA KONSUMEN
+   TABEL KONSUMEN
 ===================================================== */
 
 function tampilkanKonsumen() {
@@ -406,8 +417,12 @@ function tampilkanRiwayat() {
         <td>${aman(k.nama)}</td>
         <td>${rupiah(k.nominal)}</td>
         <td>
-          <button class="small-btn" onclick="cetakKwitansi('${aman(k.id)}')">Cetak / PDF</button>
-          <button class="small-btn danger" onclick="hapusKwitansi('${aman(k.id)}')">Hapus</button>
+          <button class="small-btn" onclick="cetakKwitansi('${aman(k.id)}')">
+            Cetak / PDF
+          </button>
+          <button class="small-btn danger" onclick="hapusKwitansi('${aman(k.id)}')">
+            Hapus
+          </button>
         </td>
       </tr>
     `).join("")
@@ -417,19 +432,19 @@ function tampilkanRiwayat() {
 $("cariKwitansi").addEventListener("input", tampilkanRiwayat);
 
 /* =====================================================
-   CETAK / SIMPAN SEBAGAI PDF
+   CETAK KWITANSI - ANDROID NATIVE PRINTER
 ===================================================== */
 
-function cetakKwitansi(id) {
-  const k = daftarKwitansi.find(item => String(item.id) === String(id));
+async function cetakKwitansi(id) {
+  const k = daftarKwitansi.find(item =>
+    String(item.id) === String(id)
+  );
 
   if (!k) {
     alert("Data kwitansi tidak ditemukan.");
     return;
   }
 
-  // Gunakan pengaturan terbaru agar perubahan tampilan
-  // berlaku juga pada kwitansi yang sudah tersimpan.
   const p = pengaturan;
 
   const logo = p.logo || k.perusahaan?.logo || "";
@@ -437,29 +452,16 @@ function cetakKwitansi(id) {
   const tempat = p.tempat || k.tempat || "Bandung";
   const penerima = p.penerima || p.nama || k.penerima || "";
 
-  const logoUkuran = angkaDalamRentang(
-    p.logoUkuran, 60, 180, 100
-  );
-
-  const warnaJudul = warnaValid(
-    p.warnaJudul, "#102544"
-  );
-
-  const warnaIsi = warnaValid(
-    p.warnaIsi, "#334155"
-  );
-
-  const warnaNominal = warnaValid(
-    p.warnaNominal, "#102544"
-  );
+  const logoUkuran = angkaDalamRentang(p.logoUkuran, 60, 180, 100);
+  const warnaJudul = warnaValid(p.warnaJudul, "#102544");
+  const warnaIsi = warnaValid(p.warnaIsi, "#334155");
+  const warnaNominal = warnaValid(p.warnaNominal, "#102544");
 
   const watermarkAktif = p.watermarkAktif !== false;
   const watermarkTeks = String(p.watermarkTeks || "LUNAS").trim();
-
   const watermarkUkuran = angkaDalamRentang(
     p.watermarkUkuran, 20, 150, 64
   );
-
   const watermarkWarna = warnaValid(
     p.watermarkWarna, "#16803c"
   );
@@ -476,7 +478,7 @@ function cetakKwitansi(id) {
     ? `<div class="kw-watermark" style="font-size:${watermarkUkuran}px;color:${watermarkWarna}">${aman(watermarkTeks)}</div>`
     : "";
 
-  $("printArea").innerHTML = `
+  const isiKwitansi = `
     <div class="kwitansi-print"
       style="
         --kw-logo-size:${logoUkuran}px;
@@ -509,7 +511,6 @@ function cetakKwitansi(id) {
             <strong>Nomor Kwitansi</strong><br>
             ${aman(k.nomor || "-")}
           </div>
-
           <div>
             <strong>Status Pembayaran</strong><br>
             LUNAS
@@ -550,11 +551,8 @@ function cetakKwitansi(id) {
             <p class="kw-place-date">
               ${aman(tempat)}, ${tanggalIndonesia(k.tanggal)}
             </p>
-
             <p>Penerima,</p>
-
             ${elemenTandaTangan}
-
             <div class="kw-sign-space"></div>
             <strong>${aman(penerima)}</strong>
           </div>
@@ -567,20 +565,262 @@ function cetakKwitansi(id) {
     </div>
   `;
 
-  window.print();
+  $("printArea").innerHTML = isiKwitansi;
+
+  try {
+    // Tunggu gambar logo dan tanda tangan selesai dimuat.
+    const gambar = [...$("printArea").querySelectorAll("img")];
+
+    await Promise.all(gambar.map(img => {
+      if (img.complete) return Promise.resolve();
+
+      return new Promise(resolve => {
+        img.onload = resolve;
+        img.onerror = resolve;
+      });
+    }));
+
+    await Printer.printHtml({
+      name: `Kwitansi ${k.nomor || ""}`.trim(),
+      html: `
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Kwitansi ${aman(k.nomor)}</title>
+          <style>
+            @page {
+              size: A4;
+              margin: 12mm;
+            }
+
+            * {
+              box-sizing: border-box;
+            }
+
+            body {
+              margin: 0;
+              padding: 0;
+              font-family: Arial, sans-serif;
+              color: var(--kw-text-color, #334155);
+              background: #fff;
+            }
+
+            .kwitansi-print {
+              position: relative;
+              width: 100%;
+              min-height: 260mm;
+              padding: 12mm;
+              overflow: hidden;
+              background: white;
+              color: var(--kw-text-color);
+            }
+
+            .kw-watermark {
+              position: absolute;
+              z-index: 0;
+              top: 50%;
+              left: 50%;
+              width: 100%;
+              text-align: center;
+              font-weight: 900;
+              opacity: .12;
+              transform: translate(-50%, -50%) rotate(-30deg);
+              pointer-events: none;
+              white-space: nowrap;
+            }
+
+            .kw-content {
+              position: relative;
+              z-index: 1;
+            }
+
+            .kw-header {
+              display: flex;
+              align-items: center;
+              gap: 15px;
+            }
+
+            .kw-logo img {
+              display: block;
+              max-width: var(--kw-logo-size);
+              max-height: var(--kw-logo-size);
+              object-fit: contain;
+            }
+
+            .kw-company {
+              flex: 1;
+            }
+
+            .kw-company h2 {
+              margin: 0 0 5px;
+              color: var(--kw-title-color);
+              font-size: 22px;
+            }
+
+            .kw-company p {
+              margin: 3px 0;
+              font-size: 11px;
+            }
+
+            .kw-header-label {
+              font-size: 10px;
+              font-weight: bold;
+              color: var(--kw-title-color);
+            }
+
+            .kw-divider {
+              height: 3px;
+              margin: 18px 0;
+              background: var(--kw-title-color);
+            }
+
+            .kw-title {
+              margin: 15px 0;
+              color: var(--kw-title-color);
+              font-size: 27px;
+              text-align: center;
+              letter-spacing: 3px;
+            }
+
+            .kw-meta {
+              display: flex;
+              justify-content: space-between;
+              gap: 20px;
+              margin: 20px 0;
+              padding: 12px;
+              background: #f3f5f8;
+              font-size: 12px;
+            }
+
+            .kw-recipient {
+              margin: 25px 0;
+            }
+
+            .kw-label {
+              margin-bottom: 8px;
+              font-size: 11px;
+              font-weight: bold;
+            }
+
+            .kw-name {
+              font-size: 19px;
+              font-weight: bold;
+              color: var(--kw-title-color);
+            }
+
+            .kw-recipient p {
+              margin: 4px 0;
+              font-size: 12px;
+            }
+
+            .kw-payment {
+              display: grid;
+              gap: 17px;
+              margin-top: 25px;
+            }
+
+            .kw-payment strong {
+              font-size: 11px;
+            }
+
+            .kw-amount {
+              margin-top: 7px;
+              padding: 13px;
+              border: 1px solid #d9e0e9;
+              color: var(--kw-amount-color);
+              font-size: 24px;
+              font-weight: bold;
+            }
+
+            .kw-terbilang {
+              margin-top: 7px;
+              font-size: 13px;
+              font-style: italic;
+            }
+
+            .kw-detail p {
+              margin-top: 7px;
+              font-size: 13px;
+              line-height: 1.6;
+            }
+
+            .kw-method {
+              font-size: 12px;
+            }
+
+            .kw-footer {
+              display: flex;
+              justify-content: flex-end;
+              margin-top: 35px;
+            }
+
+            .kw-signature {
+              width: 190px;
+              text-align: center;
+              font-size: 12px;
+            }
+
+            .kw-place-date {
+              margin-bottom: 15px;
+            }
+
+            .kw-sign-img {
+              display: block;
+              width: 150px;
+              height: 65px;
+              margin: 5px auto;
+              object-fit: contain;
+            }
+
+            .kw-sign-space {
+              height: 12px;
+            }
+
+            .kw-note {
+              margin-top: 30px;
+              padding-top: 10px;
+              border-top: 1px solid #d9e0e9;
+              font-size: 10px;
+              text-align: center;
+            }
+
+            @media print {
+              body {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+              }
+            }
+          </style>
+        </head>
+        <body>
+          ${isiKwitansi}
+        </body>
+        </html>
+      `
+    });
+
+  } catch (error) {
+    console.error("Gagal membuka menu cetak:", error);
+    alert(
+      "Menu cetak gagal dibuka. Pastikan plugin printer sudah terpasang dan APK sudah diperbarui."
+    );
+  }
 }
 
-/* CETAK DARI FORM: SIMPAN DAHULU, BARU CETAK */
+/* =====================================================
+   CETAK DARI FORM
+===================================================== */
 
-$("btnCetak").addEventListener("click", () => {
+$("btnCetak").addEventListener("click", async () => {
   const form = $("receiptForm");
-
   if (!form.reportValidity()) return;
 
   const data = simpanKwitansi(true);
   if (!data) return;
 
-  cetakKwitansi(data.id);
+  await cetakKwitansi(data.id);
 });
 
 /* =====================================================
@@ -612,10 +852,12 @@ function isiPilihanEdit() {
 }
 
 function muatKwitansiKeForm(id) {
-  const k = daftarKwitansi.find(item => String(item.id) === String(id));
+  const k = daftarKwitansi.find(item =>
+    String(item.id) === String(id)
+  );
 
   if (!k) {
-    alert("Kwitansi tidak ditemukan. Silakan perbarui daftar pilihan.");
+    alert("Kwitansi tidak ditemukan.");
     return;
   }
 
@@ -634,7 +876,7 @@ function muatKwitansiKeForm(id) {
   $("btnSimpan").textContent = "Simpan Perubahan";
   $("statusForm").textContent =
     "Mode edit: " + (k.nomor || "kwitansi") +
-    ". Perubahan akan memperbarui data ini, bukan membuat duplikat.";
+    ". Perubahan akan memperbarui data ini.";
 
   $("pilihEditWrap").hidden = true;
   bukaHalaman("buat");
@@ -642,7 +884,7 @@ function muatKwitansiKeForm(id) {
 
 $("btnEdit").addEventListener("click", () => {
   if (!daftarKwitansi.length) {
-    alert("Belum ada kwitansi yang tersimpan untuk diedit.");
+    alert("Belum ada kwitansi tersimpan untuk diedit.");
     return;
   }
 
@@ -666,7 +908,10 @@ $("btnMuatEdit").addEventListener("click", () => {
 ===================================================== */
 
 function hapusKwitansi(id) {
-  const data = daftarKwitansi.find(k => String(k.id) === String(id));
+  const data = daftarKwitansi.find(k =>
+    String(k.id) === String(id)
+  );
+
   if (!data) return;
 
   if (!confirm("Yakin ingin menghapus kwitansi " + data.nomor + "?")) {
@@ -675,8 +920,8 @@ function hapusKwitansi(id) {
 
   const sebelumnya = [...daftarKwitansi];
 
-  daftarKwitansi = daftarKwitansi.filter(
-    k => String(k.id) !== String(id)
+  daftarKwitansi = daftarKwitansi.filter(k =>
+    String(k.id) !== String(id)
   );
 
   if (!simpanData()) {
@@ -720,7 +965,6 @@ function muatPengaturan() {
   $("tempatPerusahaan").value = pengaturan.tempat || "Bandung";
   $("namaPenerima").value = pengaturan.penerima || "";
 
-  // Watermark
   $("watermarkAktif").checked =
     pengaturan.watermarkAktif !== false;
 
@@ -733,13 +977,11 @@ function muatPengaturan() {
   $("watermarkWarna").value =
     warnaValid(pengaturan.watermarkWarna, "#16803c");
 
-  // Ukuran logo
   $("logoUkuran").value =
     angkaDalamRentang(pengaturan.logoUkuran, 60, 180, 100);
 
   perbaruiLabelUkuranLogo();
 
-  // Warna kwitansi
   $("warnaJudul").value =
     warnaValid(pengaturan.warnaJudul, "#102544");
 
@@ -756,7 +998,7 @@ function muatPengaturan() {
 }
 
 /* =====================================================
-   PENGATURAN UKURAN LOGO
+   UKURAN LOGO
 ===================================================== */
 
 function perbaruiLabelUkuranLogo() {
@@ -770,7 +1012,7 @@ function perbaruiLabelUkuranLogo() {
 $("logoUkuran").addEventListener("input", perbaruiLabelUkuranLogo);
 
 /* =====================================================
-   LOGO PERUSAHAAN
+   LOGO
 ===================================================== */
 
 function tampilkanLogo() {
@@ -789,7 +1031,7 @@ $("logoInput").addEventListener("change", event => {
   }
 
   if (file.size > 2 * 1024 * 1024) {
-    alert("Ukuran logo maksimal 2 MB agar penyimpanan tetap ringan.");
+    alert("Ukuran logo maksimal 2 MB.");
     event.target.value = "";
     return;
   }
@@ -812,35 +1054,11 @@ $("hapusLogo").addEventListener("click", () => {
 });
 
 /* =====================================================
-   SIMPAN PENGATURAN PERUSAHAAN
+   SIMPAN PENGATURAN
 ===================================================== */
 
 $("companyForm").addEventListener("submit", event => {
   event.preventDefault();
-
-  const ukuranWatermark = angkaDalamRentang(
-    $("watermarkUkuran").value, 20, 150, 64
-  );
-
-  const ukuranLogo = angkaDalamRentang(
-    $("logoUkuran").value, 60, 180, 100
-  );
-
-  const warnaWatermark = warnaValid(
-    $("watermarkWarna").value, "#16803c"
-  );
-
-  const warnaJudul = warnaValid(
-    $("warnaJudul").value, "#102544"
-  );
-
-  const warnaIsi = warnaValid(
-    $("warnaIsi").value, "#334155"
-  );
-
-  const warnaNominal = warnaValid(
-    $("warnaNominal").value, "#102544"
-  );
 
   const dataBaru = {
     ...pengaturan,
@@ -852,16 +1070,23 @@ $("companyForm").addEventListener("submit", event => {
     penerima: $("namaPenerima").value.trim(),
 
     logo: logoPerusahaan,
-    logoUkuran: ukuranLogo,
 
-    warnaJudul,
-    warnaIsi,
-    warnaNominal,
+    logoUkuran: angkaDalamRentang(
+      $("logoUkuran").value, 60, 180, 100
+    ),
+
+    warnaJudul: warnaValid($("warnaJudul").value, "#102544"),
+    warnaIsi: warnaValid($("warnaIsi").value, "#334155"),
+    warnaNominal: warnaValid($("warnaNominal").value, "#102544"),
 
     watermarkAktif: $("watermarkAktif").checked,
     watermarkTeks: $("watermarkTeks").value.trim() || "LUNAS",
-    watermarkUkuran,
-    watermarkWarna
+    watermarkUkuran: angkaDalamRentang(
+      $("watermarkUkuran").value, 20, 150, 64
+    ),
+    watermarkWarna: warnaValid(
+      $("watermarkWarna").value, "#16803c"
+    )
   };
 
   if (!dataBaru.nama) {
@@ -878,12 +1103,7 @@ $("companyForm").addEventListener("submit", event => {
     return;
   }
 
-  $("watermarkUkuran").value = ukuranWatermark;
-  $("watermarkWarna").value = warnaWatermark;
-  $("logoUkuran").value = ukuranLogo;
-
   perbaruiLabelUkuranLogo();
-
   alert("Pengaturan perusahaan berhasil disimpan.");
 });
 
@@ -908,7 +1128,6 @@ function posisiPointer(event) {
   return {
     x: (event.clientX - r.left) *
       signatureCanvas.width / r.width,
-
     y: (event.clientY - r.top) *
       signatureCanvas.height / r.height
   };
@@ -917,7 +1136,6 @@ function posisiPointer(event) {
 signatureCanvas.addEventListener("pointerdown", event => {
   sedangMenggambar = true;
   adaCoretan = true;
-
   signatureCanvas.setPointerCapture(event.pointerId);
 
   const p = posisiPointer(event);
@@ -991,7 +1209,7 @@ $("simpanTandaTangan").addEventListener("click", () => {
     tampilkanTandaTanganTersimpan();
     alert("Tanda tangan digital berhasil disimpan.");
   } catch (error) {
-    alert("Tanda tangan gagal disimpan. Coba bersihkan area lalu gambar ulang.");
+    alert("Tanda tangan gagal disimpan. Coba gambar ulang.");
   }
 });
 
@@ -999,7 +1217,6 @@ $("hapusCoretan").addEventListener("click", () => {
   signatureCtx.clearRect(
     0, 0, signatureCanvas.width, signatureCanvas.height
   );
-
   adaCoretan = false;
 });
 
@@ -1040,6 +1257,13 @@ $("receiptForm").addEventListener("reset", () => {
     $("pilihKonsumen").value = "baru";
   }, 0);
 });
+
+/* =====================================================
+   FUNGSI GLOBAL UNTUK TOMBOL RIWAYAT
+===================================================== */
+
+window.cetakKwitansi = cetakKwitansi;
+window.hapusKwitansi = hapusKwitansi;
 
 /* =====================================================
    MULAI APLIKASI
